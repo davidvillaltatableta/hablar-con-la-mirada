@@ -68,6 +68,16 @@
   @keyframes shrink{from{transform:scale(1.3)}to{transform:scale(.6)}}
   #calibText{position:fixed;left:0;right:0;top:44%;text-align:center;font-size:26px;color:var(--muted);pointer-events:none}
   #loading{color:var(--muted);text-align:center;min-height:1.5em}
+  .panel{max-height:92vh;overflow-y:auto}
+  #toast{position:fixed;left:50%;top:20vh;transform:translateX(-50%);background:#1e8e3e;color:#fff;font-size:22px;
+    font-weight:600;padding:16px 26px;border-radius:14px;z-index:70;display:none}
+  #toast.show{display:block}
+  .person{border:1px solid var(--line);border-radius:14px;padding:10px;margin:10px 0;display:grid;gap:8px}
+  .ptop{display:flex;gap:8px;align-items:center}
+  .person select{font-size:24px;padding:4px}
+  .person input{flex:1;font:inherit;font-size:18px;padding:10px;border:1px solid var(--line);border-radius:10px}
+  .person textarea{font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:10px;resize:vertical}
+  .person .del{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #f3c4bf;background:#fff;color:var(--danger);cursor:pointer}
 </style>
 </head>
 <body>
@@ -77,6 +87,7 @@
   <button id="gear" title="Ajustes (para el acompañante)">⚙️</button>
 </header>
 <main id="grid"></main>
+<div id="toast" role="status"></div>
 <div id="cursor"></div>
 <video id="cam" playsinline muted></video>
 
@@ -110,10 +121,26 @@
     <div class="row"><label for="sVoice">Voz</label><select id="sVoice"></select></div>
     <div class="row"><label><input id="sCursor" type="checkbox"> Mostrar el punto donde mira</label></div>
     <div class="row"><label><input id="sCam" type="checkbox"> Mostrar la cámara</label></div>
+    <button class="btn" id="openFamily">👨‍👩‍👧 Familia y frases con sus nombres</button>
     <button class="btn" id="recal">Volver a calibrar la mirada</button>
     <button class="btn alt" id="switchMode">Cambiar de modo (mirada / ratón)</button>
     <button class="btn alt" id="closeSet">Cerrar</button>
     <p style="font-size:14px">Atajos de teclado: <b>C</b> recalibrar · <b>Esc</b> ajustes · <b>F</b> pantalla completa</p>
+  </div>
+</div>
+
+<!-- Editor de familia -->
+<div id="familyEd" class="overlay hidden">
+  <div class="panel">
+    <h1>👨‍👩‍👧 Familia</h1>
+    <p>Escribe los nombres de su familia y amigos. Cada persona tendrá su casilla con frases como «Llama a Rosa, por favor» o «Te quiero, Rosa». Se guarda sólo en este navegador.</p>
+    <div id="famList"></div>
+    <button class="btn alt" id="addPerson" type="button">+ Añadir persona</button>
+    <button class="btn" id="saveFamily" type="button">Guardar</button>
+    <button class="btn alt" id="cancelFamily" type="button">Cancelar</button>
+    <button class="btn alt" id="copyConfig" type="button">🔗 Copiar enlace para otro navegador</button>
+    <p id="copyNote" style="font-size:14px;word-break:break-all">El enlace lleva estos nombres: ábrelo una vez en el otro navegador y quedan guardados allí. Compártelo sólo en privado.</p>
+    <datalist id="groupList"><option value="Familia"><option value="Cuñados"><option value="Amigos"></datalist>
   </div>
 </div>
 
@@ -131,18 +158,25 @@ const saveS = () => { try { localStorage.setItem('mirada.settings', JSON.stringi
 const GROUPS = ['ABCDE','FGHIJ','KLMNÑ','OPQRS','TUVWX','YZ.,?'];
 const BACK = {t:'Volver', i:'⬅️', go:'home'};
 const PAGES = {
-  home:{cols:3, cells:[
-    {t:'Sí', i:'✅', say:'Sí'}, {t:'No', i:'❌', say:'No'}, {t:'Gracias', i:'🙏', say:'Gracias'},
-    {t:'Necesito…', i:'🧺', go:'needs'}, {t:'Siento…', i:'💬', go:'feel'}, {t:'Escribir', i:'⌨️', go:'kb'},
-    {t:'¡Ayuda!', i:'🔔', act:'help', cls:'alert'}, {t:'Repetir', i:'🔊', act:'speak'}, {t:'Descansar', i:'⏸️', act:'pause'}]},
+  home:{cols:4, cells:[
+    {t:'Sí', i:'✅', say:'Sí'}, {t:'No', i:'❌', say:'No'}, {t:'Hola', i:'👋', say:'Hola'}, {t:'Gracias', i:'🙏', say:'Gracias'},
+    {t:'Familia y amigos', i:'👨‍👩‍👧', go:'fam'}, {t:'Necesito…', i:'🧺', go:'needs'}, {t:'Siento…', i:'💬', go:'feel'}, {t:'Escribir', i:'⌨️', go:'kb'},
+    {t:'¡Ayuda!', i:'🔔', act:'help', cls:'alert'}, {t:'Repetir', i:'🔊', act:'speak'}, {t:'Por favor', i:'🤲', say:'Por favor'}, {t:'Descansar', i:'⏸️', act:'pause'}]},
   needs:{cols:3, cells:[
-    {t:'Agua', i:'💧', say:'Quiero agua'}, {t:'Comida', i:'🍽️', say:'Tengo hambre'}, {t:'Baño', i:'🚽', say:'Necesito ir al baño'},
-    {t:'Moverme', i:'🛏️', say:'Quiero cambiar de posición'}, {t:'Medicina', i:'💊', say:'Necesito mi medicina'}, {t:'Luz', i:'💡', say:'¿Puedes cambiar la luz, por favor?'},
-    {t:'Tengo frío', i:'🥶', say:'Tengo frío'}, {t:'Tengo calor', i:'🥵', say:'Tengo calor'}, BACK]},
+    {t:'Agua', i:'💧', say:'¿Me puedes dar agua, por favor?'},
+    {t:'Comida', i:'🍽️', say:'Tengo hambre, ¿me puedes dar algo de comer, por favor?'},
+    {t:'Baño', i:'🚽', say:'Necesito ir al baño, ¿me ayudas, por favor?'},
+    {t:'Moverme', i:'🛏️', say:'¿Me ayudas a cambiar de posición, por favor?'},
+    {t:'Medicina', i:'💊', say:'¿Me puedes dar mi medicina, por favor?'},
+    {t:'Luz', i:'💡', say:'¿Puedes cambiar la luz, por favor?'},
+    {t:'Tengo frío', i:'🥶', say:'Siento frío, ¿me puedes ayudar, por favor?'},
+    {t:'Tengo calor', i:'🥵', say:'Siento calor, ¿me puedes ayudar, por favor?'}, BACK]},
   feel:{cols:3, cells:[
-    {t:'Me duele', i:'🤕', say:'Me duele'}, {t:'Estoy bien', i:'🙂', say:'Estoy bien'}, {t:'Me siento mal', i:'😣', say:'Me siento mal'},
-    {t:'Tengo sueño', i:'😴', say:'Tengo sueño'}, {t:'Tengo miedo', i:'😟', say:'Tengo miedo'}, {t:'Estoy feliz', i:'😄', say:'Estoy feliz'},
-    {t:'Te quiero', i:'❤️', say:'Te quiero'}, {t:'Un momento a solas', i:'🚪', say:'Necesito un momento a solas'}, BACK]},
+    {t:'Me duele', i:'🤕', say:'Me duele algo, ¿me puedes ayudar, por favor?'}, {t:'Estoy bien', i:'🙂', say:'Estoy bien, gracias'},
+    {t:'Me siento mal', i:'😣', say:'Me siento mal, ¿me ayudas, por favor?'},
+    {t:'Tengo sueño', i:'😴', say:'Tengo sueño, ¿me ayudas a descansar, por favor?'},
+    {t:'Tengo miedo', i:'😟', say:'Tengo miedo, ¿te puedes quedar conmigo, por favor?'}, {t:'Estoy feliz', i:'😄', say:'Estoy feliz'},
+    {t:'Te quiero', i:'❤️', say:'Te quiero'}, {t:'Un momento a solas', i:'🚪', say:'¿Me pueden dejar un momento a solas, por favor?'}, BACK]},
   kb:{cols:4, cells:[
     ...GROUPS.map(g => ({t:g.split('').join(' '), go:'g:'+g, cls:'letters'})),
     {t:'Espacio', i:'␣', act:'space'}, {t:'Borrar letra', i:'⌫', act:'del'},
@@ -151,7 +185,71 @@ const PAGES = {
   paused:{cols:3, cells:[{off:1},{off:1},{off:1},{off:1},
     {t:'Mira aquí para seguir', i:'▶️', act:'resume', mul:1.6},{off:1},{off:1},{off:1},{off:1}]}
 };
+/* ---------- Familia y amigos: personas y frases con su nombre ----------
+   Los nombres NO van en esta página (que es pública): se escriben en el editor o llegan con un
+   enlace privado de configuración (#config=...), y se guardan sólo en este navegador.
+   Cada persona: {name, rel (ej. "papá"), icon, group ("Familia", "Cuñados", "Amigos"...), phrases} */
+const MAIN_GROUP = 'Familia';
+const GROUP_ICONS = {Familia:'👨‍👩‍👧', 'Cuñados':'🤝', Amigos:'🫂'};
+const DEFAULT_FAMILY = [{name:'Mamá', icon:'👩', group:MAIN_GROUP, phrases:''},
+                        {name:'Papá', icon:'👨', group:MAIN_GROUP, phrases:''}];
+let family = null;
+try { family = JSON.parse(localStorage.getItem('mirada.familia') || 'null'); } catch {}
+if (!Array.isArray(family)) family = DEFAULT_FAMILY.map(p => ({...p}));
+const saveFamily = () => { try { localStorage.setItem('mirada.familia', JSON.stringify(family)); } catch {} };
+const groupOf = p => (p.group || MAIN_GROUP).trim() || MAIN_GROUP;
+
+// enlace de configuración: los datos van en el #, que el navegador nunca envía al servidor
+const toB64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const fromB64 = s => decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
+const configLink = () => location.href.split('#')[0] + '#config=' + toB64(JSON.stringify({familia: family}));
+let configLoaded = 0;
+if (location.hash.startsWith('#config=')){
+  try {
+    const data = JSON.parse(fromB64(location.hash.slice(8)));
+    if (Array.isArray(data.familia)){
+      family = data.familia.filter(p => p && typeof p.name === 'string' && p.name.trim())
+        .map(p => ({name:String(p.name), rel:String(p.rel || ''), icon:String(p.icon || '🧑'),
+                    group:String(p.group || MAIN_GROUP), phrases:String(p.phrases || '')}));
+      saveFamily(); configLoaded = family.length;
+    }
+  } catch (e) { console.warn('Enlace de configuración no válido', e); }
+  history.replaceState(null, '', location.pathname + location.search);   // quitar los datos de la barra
+}
+const PERSON_PHRASES = [
+  ['📞', 'Llama a {n}, por favor'], ['👀', 'Quiero ver a {n}'], ['❓', '¿Dónde está {n}?'],
+  ['❤️', 'Te quiero, {n}'], ['🙏', 'Gracias, {n}'], ['👋', 'Hola, {n}'],
+  ['🚶', '{n}, ven por favor'], ['💭', 'Extraño a {n}'], ['😊', 'Me alegra verte, {n}']];
+const personCell = i => { const p = family[i];
+  return {t: p.rel ? `${p.name} (${p.rel})` : p.name, i: p.icon || '🧑', go:'p:'+i}; };
+const colsFor = n => n <= 9 ? 3 : 4;    // columnas según cuántas casillas haya
+// página principal: personas del grupo "Familia" + una casilla por cada otro grupo
+function familyPage(){
+  if (!family.length) return {cols:2, cells:[{t:'Añade a la familia en ⚙️ Ajustes', i:'👨‍👩‍👧', noop:1}, BACK]};
+  const main = family.map((p, i) => i).filter(i => groupOf(family[i]) === MAIN_GROUP).map(personCell);
+  const groups = [...new Set(family.map(groupOf))].filter(g => g !== MAIN_GROUP)
+    .map(g => ({t:g, i:GROUP_ICONS[g] || '👥', go:'grp:'+g}));
+  const cells = [...main, ...groups].slice(0, 11);
+  return {cols:colsFor(cells.length + 1), cells:[...cells, BACK]};
+}
+function groupPage(g){
+  const cells = family.map((p, i) => i).filter(i => groupOf(family[i]) === g).map(personCell).slice(0, 11);
+  return {cols:colsFor(cells.length + 1), cells:[...cells, {t:'Volver', i:'⬅️', go:'fam'}]};
+}
+function personPage(i){
+  const p = family[i] || {name:'', phrases:''};
+  const own = (p.phrases || '').split('\n').map(s => s.trim()).filter(Boolean).map(s => ({t:s, i:'⭐', say:s}));
+  const tpl = PERSON_PHRASES.map(([ic, s]) => { const t = s.replace('{n}', p.name); return {t, i:ic, say:t}; });
+  const max = own.length > 8 ? 11 : 8;
+  const cells = [...own, ...tpl].slice(0, max);
+  const back = groupOf(p) === MAIN_GROUP ? 'fam' : 'grp:' + groupOf(p);
+  return {cols: max === 8 ? 3 : 4, cells:[...cells, {t:'Volver', i:'⬅️', go:back}]};
+}
+
 function getPage(name){
+  if (name === 'fam') return familyPage();
+  if (name.startsWith('grp:')) return groupPage(name.slice(4));
+  if (name.startsWith('p:')) return personPage(+name.slice(2));
   if (name.startsWith('g:')) {
     const letters = name.slice(2).split('');
     return {cols:3, cells:[...letters.map(l => ({t:l, key:l, cls:'big'})), {t:'Volver', i:'⬅️', go:'kb'}]};
@@ -191,13 +289,14 @@ const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const BASE = new Map(); WORDS.forEach((w, i) => { if (!BASE.has(w)) BASE.set(w, WORDS.length - i); });
 let learned = {palabras:{}, siguientes:{}};
 try { Object.assign(learned, JSON.parse(localStorage.getItem('mirada.aprendidas') || '{}')); } catch {}
+const familyNames = () => family.map(p => p.name.trim().toLowerCase()).filter(Boolean);
 function score(w, prev){
-  return (BASE.get(w) || 0) + 300 * (learned.palabras[w] || 0) + 3000 * (((learned.siguientes[prev]) || {})[w] || 0);
+  return (familyNames().includes(w) ? 2000 : 0) + (BASE.get(w) || 0) + 300 * (learned.palabras[w] || 0) + 3000 * (((learned.siguientes[prev]) || {})[w] || 0);
 }
 function suggest(prefix, prev, n = 4){
   const p = norm(prefix); let c;
   if (p){
-    c = [...new Set([...BASE.keys(), ...Object.keys(learned.palabras)])]
+    c = [...new Set([...BASE.keys(), ...Object.keys(learned.palabras), ...familyNames()])]
       .filter(w => norm(w).startsWith(p) && w !== prefix.toLowerCase());
   } else {
     c = Object.keys(learned.siguientes[prev] || {})
@@ -261,7 +360,7 @@ function alarm(){
     g.gain.setValueAtTime(.0001, t0+t); g.gain.exponentialRampToValueAtTime(.5, t0+t+.02);
     g.gain.exponentialRampToValueAtTime(.0001, t0+t+.35); o.start(t0+t); o.stop(t0+t+.4);
   });
-  setTimeout(() => speak('¡Necesito ayuda, por favor!'), 1350);
+  setTimeout(() => speak('Necesito ayuda, ¿me ayudas, por favor?'), 1350);
 }
 
 /* ---------- Dibujar casillas ---------- */
@@ -275,7 +374,10 @@ function render(){
   cellEls = p.cells.map(c => {
     const b = document.createElement('button');
     b.className = 'cell' + (c.off ? ' off' : '') + (c.cls ? ' '+c.cls : '');
-    b.innerHTML = `${c.i ? `<span class="ic">${c.i}</span>` : ''}<span class="tx">${c.t || ''}</span><div class="fill"></div>`;
+    // como texto (no HTML): los nombres y frases los escribe la familia
+    if (c.i){ const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = c.i; b.appendChild(ic); }
+    const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = c.t || ''; b.appendChild(tx);
+    const fill = document.createElement('div'); fill.className = 'fill'; b.appendChild(fill);
     if (c.span) b.style.gridColumn = `span ${c.span}`;
     b._c = c; b._fill = b.querySelector('.fill');
     b.addEventListener('click', () => { if (!c.off) choose(c, b); });
@@ -289,6 +391,7 @@ function go(p){ page = p; render(); }
 
 function choose(c, el){
   if (el){ el.classList.remove('picked'); void el.offsetWidth; el.classList.add('picked'); }
+  if (c.noop) return;
   if (c.say){ message = c.say; msgIsPhrase = true; speak(c.say); renderMsg(); }
   if (c.word){                  // sugerencia: completar la palabra y añadir espacio
     const {cur, prev} = wordParts();
@@ -310,7 +413,7 @@ function choose(c, el){
     case 'del': message = message.slice(0,-1); break;
     case 'clear': message = ''; break;
     case 'accent': accent = !accent; break;
-    case 'help': alarm(); message='¡Necesito ayuda!'; msgIsPhrase=true; break;
+    case 'help': alarm(); message='Necesito ayuda, ¿me ayudas, por favor?'; msgIsPhrase=true; break;
     case 'pause': prevPage = page; go('paused'); statusEl.textContent='En descanso'; return;
     case 'resume': go(prevPage); return;
   }
@@ -347,7 +450,7 @@ function dwellStep(dt, now){
     choose(c, el);
   }
 }
-const anyOverlay = () => ['#start','#calib','#settings'].some(s => !$(s).classList.contains('hidden'));
+const anyOverlay = () => ['#start','#calib','#settings','#familyEd'].some(s => !$(s).classList.contains('hidden'));
 
 /* ---------- Seguimiento ocular (MediaPipe Face Landmarker) ---------- */
 let landmarker = null, lastVideoTime = -1;
@@ -538,6 +641,60 @@ $('#sBlinkMin').oninput = e => { S.blinkMin = +e.target.value; showVals(); saveS
 function showVals(){ $('#vBlinkMin').textContent = (S.blinkMin/1000).toFixed(2)+' s'; $('#vDwell').textContent = (S.dwell/1000).toFixed(1)+' s'; $('#vFollow').textContent = Math.round(S.follow*100/0.6)+'%'; }
 $('#gear').onclick = openSettings;
 $('#closeSet').onclick = () => $('#settings').classList.add('hidden');
+
+/* ---------- Editor de familia (para el acompañante) ---------- */
+const ICONS = ['👩','👨','👵','👴','👧','👦','👶','🧑','👩‍⚕️','❤️','🐶','🐱','⭐'];
+let draft = [];
+function drawFamilyEditor(){
+  const list = $('#famList'); list.textContent = '';
+  draft.forEach((p, i) => {
+    const box = document.createElement('div'); box.className = 'person';
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'Icono');
+    ICONS.forEach(ic => { const o = document.createElement('option'); o.value = o.textContent = ic; sel.appendChild(o); });
+    sel.value = ICONS.includes(p.icon) ? p.icon : '🧑';
+    sel.onchange = () => p.icon = sel.value;
+    const name = document.createElement('input'); name.placeholder = 'Nombre (ej. Rosa, Mamá, Tío Juan)';
+    name.value = p.name; name.oninput = () => p.name = name.value;
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'del'; del.textContent = 'Quitar';
+    del.onclick = () => { draft.splice(i, 1); drawFamilyEditor(); };
+    const top = document.createElement('div'); top.className = 'ptop'; top.append(sel, name, del);
+    const rel = document.createElement('input'); rel.placeholder = 'Quién es (ej. esposa, papá)';
+    rel.value = p.rel || ''; rel.oninput = () => p.rel = rel.value;
+    const grp = document.createElement('input'); grp.placeholder = 'Grupo'; grp.setAttribute('list', 'groupList');
+    grp.value = p.group || MAIN_GROUP; grp.oninput = () => p.group = grp.value;
+    const mid = document.createElement('div'); mid.className = 'ptop'; mid.append(rel, grp);
+    const ph = document.createElement('textarea'); ph.rows = 2; ph.value = p.phrases || '';
+    ph.placeholder = 'Frases propias para esta persona (opcional, una por línea)\nej. Rosa, ¿me cuentas cómo te fue?';
+    ph.oninput = () => p.phrases = ph.value;
+    box.append(top, mid, ph); list.appendChild(box);
+  });
+}
+$('#openFamily').onclick = () => {
+  draft = family.map(p => ({...p}));
+  $('#settings').classList.add('hidden'); $('#familyEd').classList.remove('hidden');
+  drawFamilyEditor();
+};
+$('#addPerson').onclick = () => {
+  draft.push({name:'', rel:'', icon:'🧑', group:MAIN_GROUP, phrases:''}); drawFamilyEditor();
+  const inputs = $('#famList').querySelectorAll('input'); inputs[inputs.length-1].focus();
+};
+$('#saveFamily').onclick = () => {
+  family = draft.map(p => ({name:p.name.trim(), rel:(p.rel || '').trim(), icon:p.icon || '🧑',
+    group:(p.group || '').trim() || MAIN_GROUP, phrases:p.phrases || ''})).filter(p => p.name);
+  saveFamily();
+  $('#familyEd').classList.add('hidden');
+  if (page === 'fam' || page.startsWith('p:') || page.startsWith('grp:')) go('fam');
+};
+$('#cancelFamily').onclick = () => $('#familyEd').classList.add('hidden');
+$('#copyConfig').onclick = async () => {
+  const link = configLink();
+  try { await navigator.clipboard.writeText(link); $('#copyNote').textContent = 'Enlace copiado. Envíalo sólo por mensaje privado.'; }
+  catch { $('#copyNote').textContent = link; }
+};
+if (configLoaded){   // aviso al abrir un enlace de configuración
+  const n = $('#toast'); n.textContent = `Familia y amigos cargados: ${configLoaded} personas ✓`;
+  n.classList.add('show'); setTimeout(() => n.classList.remove('show'), 5000);
+}
 $('#sDwell').oninput = e => { S.dwell = +e.target.value; showVals(); saveS(); };
 $('#sFollow').oninput = e => { S.follow = +e.target.value; showVals(); saveS(); };
 $('#sVoice').onchange = e => { S.voice = e.target.value; saveS(); speak('Hola, esta es mi voz'); };
@@ -555,6 +712,8 @@ $('#switchMode').onclick = () => {
   else { $('#start').classList.remove('hidden'); enterEye(); }
 };
 addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input, textarea, select')) return;   // escribiendo en un campo
+  if (!$('#familyEd').classList.contains('hidden')) return;
   if (e.key === 'Escape') $('#settings').classList.contains('hidden') ? openSettings() : $('#settings').classList.add('hidden');
   if ((e.key === 'c' || e.key === 'C') && mode === 'eye' && !calibrating) calibrate();
   if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.().catch(()=>{});
