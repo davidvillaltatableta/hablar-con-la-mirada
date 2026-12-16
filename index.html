@@ -121,6 +121,10 @@
     <div class="row"><label for="sVoice">Voz</label><select id="sVoice"></select></div>
     <div class="row"><label><input id="sCursor" type="checkbox"> Mostrar el punto donde mira</label></div>
     <div class="row"><label><input id="sCam" type="checkbox"> Mostrar la cámara</label></div>
+    <div class="row"><label><input id="sOwnVoice" type="checkbox"> Usar la voz propia grabada (si está cargada)</label></div>
+    <button class="btn alt" id="loadVoiceBtn" type="button">🎙️ Cargar voz propia (carpeta de voz)</button>
+    <input id="voiceFolder" type="file" webkitdirectory multiple hidden>
+    <p id="voiceStatus" style="font-size:14px;margin-top:-4px"></p>
     <button class="btn" id="openFamily">👨‍👩‍👧 Familia y frases con sus nombres</button>
     <button class="btn" id="recal">Volver a calibrar la mirada</button>
     <button class="btn alt" id="switchMode">Cambiar de modo (mirada / ratón)</button>
@@ -341,9 +345,57 @@ function loadVoices(){
   if (S.voice) sel.value = S.voice;
 }
 speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
+/* ---------- Voz propia: frases grabadas con la voz de la persona ----------
+   Se cargan desde una carpeta (frases.json + .mp3) y se guardan sólo en este navegador
+   (IndexedDB). Si una frase no tiene grabación, se usa la voz del sistema. */
+const voiceKey = t => t.trim().toLowerCase().replace(/\s+/g, ' ');
+let ownVoice = new Map(), ownVoiceName = '', currentAudio = null;
+function voiceDB(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('mirada-voz', 1);
+    r.onupgradeneeded = () => { r.result.createObjectStore('clips'); r.result.createObjectStore('info'); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+}
+async function saveVoice(name, entries){
+  const db = await voiceDB(), tx = db.transaction(['clips', 'info'], 'readwrite');
+  const clips = tx.objectStore('clips'); clips.clear();
+  for (const [k, blob] of entries) clips.put(blob, k);
+  tx.objectStore('info').put(name, 'nombre');
+  await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+}
+async function loadVoice(){
+  const db = await voiceDB(), tx = db.transaction(['clips', 'info']);
+  const map = new Map();
+  await new Promise((res, rej) => {
+    const c = tx.objectStore('clips').openCursor();
+    c.onsuccess = () => { const cur = c.result; if (cur){ map.set(cur.key, cur.value); cur.continue(); } else res(); };
+    c.onerror = () => rej(c.error);
+  });
+  const name = await new Promise(res => { const g = tx.objectStore('info').get('nombre'); g.onsuccess = () => res(g.result || ''); g.onerror = () => res(''); });
+  return [map, name];
+}
+function voiceStatus(){
+  const el = $('#voiceStatus'); if (!el) return;
+  el.textContent = ownVoice.size ? `Voz de ${ownVoiceName || 'la persona'}: ${ownVoice.size} frases grabadas` : 'Ninguna voz propia cargada';
+}
+loadVoice().then(([m, n]) => { ownVoice = m; ownVoiceName = n; voiceStatus(); }).catch(() => {});
+
 function speak(t){
   if (!t) return;
   speechSynthesis.cancel();
+  if (currentAudio){ currentAudio.pause(); currentAudio = null; }
+  const clip = S.ownVoice !== false && ownVoice.get(voiceKey(t));
+  if (clip){
+    const url = URL.createObjectURL(clip), a = new Audio(url);
+    currentAudio = a;
+    a.onended = () => URL.revokeObjectURL(url);
+    a.play().catch(() => { URL.revokeObjectURL(url); speakSystem(t); });
+    return;
+  }
+  speakSystem(t);
+}
+function speakSystem(t){
   const u = new SpeechSynthesisUtterance(t);
   const v = voices.find(v => v.name === S.voice) || voices[0];
   u.lang = v ? v.lang : 'es-ES'; if (v) u.voice = v;
@@ -631,6 +683,7 @@ function openSettings(){
   $('#sDwell').value = S.dwell; $('#sFollow').value = S.follow;
   $('#sCursor').checked = S.showCursor; $('#sCam').checked = S.showCam;
   $('#sKb').value = S.kbType;
+  $('#sOwnVoice').checked = S.ownVoice !== false; voiceStatus();
   $('#sDwellOn').checked = S.dwellOn; $('#sBlinkOn').checked = S.blinkOn; $('#sBlinkMin').value = S.blinkMin;
   showVals(); $('#settings').classList.remove('hidden');
 }
@@ -697,7 +750,30 @@ if (configLoaded){   // aviso al abrir un enlace de configuración
 }
 $('#sDwell').oninput = e => { S.dwell = +e.target.value; showVals(); saveS(); };
 $('#sFollow').oninput = e => { S.follow = +e.target.value; showVals(); saveS(); };
-$('#sVoice').onchange = e => { S.voice = e.target.value; saveS(); speak('Hola, esta es mi voz'); };
+$('#sVoice').onchange = e => { S.voice = e.target.value; saveS(); speakSystem('Hola, esta es mi voz'); };
+$('#sOwnVoice').onchange = e => { S.ownVoice = e.target.checked; saveS(); };
+$('#loadVoiceBtn').onclick = () => $('#voiceFolder').click();
+$('#voiceFolder').onchange = async e => {
+  const files = [...e.target.files];
+  const man = files.find(f => f.name === 'frases.json');
+  if (!man){ $('#voiceStatus').textContent = 'No encontré frases.json en esa carpeta.'; return; }
+  $('#voiceStatus').textContent = 'Cargando la voz…';
+  try {
+    const data = JSON.parse(await man.text());
+    const byName = new Map(files.map(f => [f.name, f]));
+    const entries = [];
+    for (const [text, file] of Object.entries(data.frases || {})){
+      const f = byName.get(file);
+      if (f) entries.push([voiceKey(text), new Blob([await f.arrayBuffer()], {type: f.type || 'audio/mpeg'})]);
+    }
+    await saveVoice(data.voz || '', entries);
+    ownVoice = new Map(entries); ownVoiceName = data.voz || '';
+    voiceStatus(); speak('Hola, esta es mi voz');
+  } catch (err) {
+    console.error(err); $('#voiceStatus').textContent = 'No se pudo cargar la voz: ' + err.message;
+  }
+  e.target.value = '';
+};
 $('#sCursor').onchange = e => { S.showCursor = e.target.checked; saveS(); };
 $('#sCam').onchange = e => { S.showCam = e.target.checked; saveS(); if (mode==='eye') video.style.display = S.showCam ? 'block' : 'none'; };
 $('#recal').onclick = async () => {
