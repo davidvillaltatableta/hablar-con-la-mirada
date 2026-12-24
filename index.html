@@ -123,8 +123,8 @@
     <div class="row"><label><input id="sBlinkOn" type="checkbox"> Elegir con un pestañeo (doble pestañeo = decir el mensaje)</label></div>
     <div class="row"><label for="sBlinkMin">Duración del pestañeo: <b id="vBlinkMin"></b></label><input id="sBlinkMin" type="range" min="150" max="1000" step="50"></div>
     <div class="row"><label for="sKb">Teclado</label><select id="sKb">
-      <option value="grupos">Por grupos de letras (más fácil con la mirada)</option>
-      <option value="qwerty">Completo, como el de Windows (más rápido)</option></select></div>
+      <option value="qwerty">QWERTY normal</option>
+      <option value="grupos">Por grupos de letras (casillas más grandes)</option></select></div>
     <div class="row"><label for="sVoice">Voz</label><select id="sVoice"></select></div>
     <div class="row"><label><input id="sCursor" type="checkbox"> Mostrar el punto donde mira</label></div>
     <div class="row"><label for="camSet">📷 Cámara</label><select id="camSet" class="camSel"></select></div>
@@ -165,7 +165,9 @@ const grid = $('#grid'), msgEl = $('#msg'), statusEl = $('#status'), cursorEl = 
 /* ---------- Ajustes guardados ---------- */
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('mirada.settings') || '{}'); } catch {}
 const S = Object.assign({dwell:1800, follow:0.18, showCursor:true, showCam:true, camId:'', voice:'',
-  dwellOn:true, blinkOn:true, blinkMin:350, dblWin:900, kbType:'grupos'}, saved);
+  dwellOn:true, blinkOn:true, blinkMin:350, dblWin:900, kbType:'qwerty'}, saved);
+// el QWERTY pasó a ser el teclado normal: cambiarlo una vez también donde quedó guardado el de grupos
+if (saved.kbVer !== 2){ S.kbType = 'qwerty'; S.kbVer = 2; }
 const saveS = () => { try { localStorage.setItem('mirada.settings', JSON.stringify(S)); } catch {} };
 
 /* ---------- Tableros ---------- */
