@@ -100,6 +100,7 @@
   #toast{position:fixed;left:50%;top:20vh;transform:translateX(-50%);background:#1e8e3e;color:#fff;font-size:22px;
     font-weight:600;padding:16px 26px;border-radius:14px;z-index:70;display:none}
   #toast.show{display:block}
+  #toast.warn{background:#b3261e}
   .person{border:1px solid var(--line);border-radius:14px;padding:10px;margin:10px 0;display:grid;gap:8px}
   .ptop{display:flex;gap:8px;align-items:center}
   .person select{font-size:24px;padding:4px}
@@ -412,7 +413,8 @@ speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
 /* ---------- Voz propia: frases grabadas con la voz de la persona ----------
    Se cargan desde una carpeta (frases.json + .mp3) y se guardan sólo en este navegador
    (IndexedDB). Si una frase no tiene grabación, se usa la voz del sistema. */
-const voiceKey = t => t.trim().toLowerCase().replace(/\s+/g, ' ');
+// clave sin tildes, signos ni mayúsculas: así también se encuentra la grabación de lo escrito con el teclado
+const voiceKey = t => norm(t).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 let ownVoice = new Map(), ownVoiceName = '';
 function voiceDB(){
   return new Promise((res, rej) => {
@@ -433,17 +435,36 @@ async function loadVoice(){
   const map = new Map();
   await new Promise((res, rej) => {
     const c = tx.objectStore('clips').openCursor();
-    c.onsuccess = () => { const cur = c.result; if (cur){ map.set(cur.key, cur.value); cur.continue(); } else res(); };
+    c.onsuccess = () => { const cur = c.result; if (cur){ map.set(voiceKey(cur.key), cur.value); cur.continue(); } else res(); };
     c.onerror = () => rej(c.error);
   });
   const name = await new Promise(res => { const g = tx.objectStore('info').get('nombre'); g.onsuccess = () => res(g.result || ''); g.onerror = () => res(''); });
   return [map, name];
 }
-function voiceStatus(){
-  const el = $('#voiceStatus'); if (!el) return;
-  el.textContent = ownVoice.size ? `Voz de ${ownVoiceName || 'la persona'}: ${ownVoice.size} frases grabadas` : 'Ninguna voz propia cargada';
+// frases de los tableros que la voz cargada no trae (pasa si se cargó un .zip anterior)
+function missingPhrases(){
+  if (!ownVoice.size) return [];
+  let own = false; try { own = !!localStorage.getItem('mirada.familia'); } catch {}
+  const all = Object.values(PAGES).flatMap(p => p.cells).concat(own ? family.flatMap((p, i) => personPage(i).cells) : []);
+  return [...new Set(all.map(c => c.say).filter(Boolean))].filter(t => !ownVoice.has(voiceKey(t)));
 }
-loadVoice().then(([m, n]) => { ownVoice = m; ownVoiceName = n; voiceStatus(); }).catch(() => {});
+function voiceStatus(){
+  const el = $('#voiceStatus'), miss = missingPhrases();
+  el.textContent = !ownVoice.size ? 'Ninguna voz propia cargada'
+    : `Voz de ${ownVoiceName || 'la persona'}: ${ownVoice.size} frases grabadas.` + (miss.length
+      ? ` ⚠️ Faltan ${miss.length}: «${miss.slice(0, 4).join('», «')}»${miss.length > 4 ? '…' : ''}. Carga el .zip más nuevo.` : ' Están todas ✓');
+  return miss.length;
+}
+let toastTimer = 0;
+function toast(text, warn = false, ms = 5000){
+  const n = $('#toast'); n.textContent = text; n.classList.toggle('warn', warn); n.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => n.classList.remove('show'), ms);
+}
+loadVoice().then(([m, n]) => {
+  ownVoice = m; ownVoiceName = n;
+  const miss = voiceStatus();
+  if (miss) toast(`A la voz grabada le faltan ${miss} frases. Carga el .zip más nuevo en ⚙️ Ajustes.`, true, 9000);
+}).catch(console.error);
 
 /* El iPad sólo deja sonar lo que empieza con un toque. Por eso se usa un único reproductor, que se
    "desbloquea" al tocar el botón de inicio; después ya puede sonar al elegir con la mirada. */
@@ -455,27 +476,46 @@ function unlockSound(){
   player.src = SILENCE; player.play().catch(() => {});
   const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
 }
-function speak(t){
-  if (!t) return;
-  t = spoken(t);
-  speechSynthesis.cancel();
-  player.pause();
-  const clip = S.ownVoice !== false && ownVoice.get(voiceKey(t));
-  if (clip){
-    if (playerURL) URL.revokeObjectURL(playerURL);
-    player.src = playerURL = URL.createObjectURL(clip);
-    // AbortError = se pidió otra frase antes de empezar ésta: no repetirla con la otra voz
-    player.play().catch(e => { if (e.name !== 'AbortError') speakSystem(t); });
-    return;
-  }
-  speakSystem(t);
+let sysNow = null, sysTimer = 0;      // frase que está diciendo la voz del sistema
+function stopVoices(){
+  clearTimeout(sysTimer); sysNow = null; player.pause();
+  const busy = speechSynthesis.speaking || speechSynthesis.pending;
+  if (busy) speechSynthesis.cancel();
+  return busy;
 }
-function speakSystem(t){
-  const u = new SpeechSynthesisUtterance(t);
-  const v = voices.find(v => v.name === S.voice) || voices[0];
-  u.lang = v ? v.lang : 'es-ES'; if (v) u.voice = v;
-  u.rate = 0.95;
-  speechSynthesis.speak(u);
+function speak(t){
+  if (!t || !t.trim()) return;
+  t = spoken(t);
+  const busy = stopVoices();
+  const clip = S.ownVoice !== false && ownVoice.get(voiceKey(t));
+  if (!clip) return speakSystem(t, busy);
+  if (playerURL) URL.revokeObjectURL(playerURL);
+  player.src = playerURL = URL.createObjectURL(clip);
+  // AbortError = se pidió otra frase antes de empezar ésta: no repetirla con la otra voz
+  player.play().catch(e => { if (e.name !== 'AbortError') speakSystem(t); });
+}
+/* Voz del sistema. A veces el navegador se "traga" la frase sin dar error (por ejemplo, si se habla justo
+   después de cancelar otra): se comprueba que empiece a sonar, se reintenta y, si no hay manera, se avisa. */
+function speakSystem(t, busy = stopVoices(), attempt = 0){
+  const say = () => {
+    const u = sysNow = new SpeechSynthesisUtterance(t);
+    const v = voices.find(v => v.name === S.voice) || voices.find(v => v.localService) || voices[0];
+    u.lang = v ? v.lang : 'es-ES'; if (v && attempt < 2) u.voice = v;   // último intento: la que elija el sistema
+    u.rate = 0.95;
+    let started = false;
+    const failed = () => {
+      if (started || sysNow !== u) return;
+      sysNow = null; speechSynthesis.cancel();
+      if (attempt < 2) speakSystem(t, true, attempt + 1);
+      else toast('No suena: esta frase no está grabada y la voz de este equipo no responde. Revisa la voz en ⚙️ Ajustes.', true, 8000);
+    };
+    u.onstart = () => { started = true; };
+    u.onend = failed; u.onerror = failed;   // terminó sin haber empezado
+    speechSynthesis.resume(); speechSynthesis.speak(u);
+    setTimeout(failed, 2500);
+  };
+  clearTimeout(sysTimer);
+  if (busy) sysTimer = setTimeout(say, 150); else say();
 }
 let audioCtx = null;
 function alarm(){
@@ -987,10 +1027,7 @@ $('#copyConfig').onclick = async () => {
   try { await navigator.clipboard.writeText(link); $('#copyNote').textContent = 'Enlace copiado. Envíalo sólo por mensaje privado.'; }
   catch { $('#copyNote').textContent = link; }
 };
-function familyToast(count){
-  const n = $('#toast'); n.textContent = `Familia y amigos cargados: ${count} personas ✓`;
-  n.classList.add('show'); setTimeout(() => n.classList.remove('show'), 5000);
-}
+function familyToast(count){ toast(`Familia y amigos cargados: ${count} personas ✓`); voiceStatus(); }
 if (configLoaded) familyToast(configLoaded);   // aviso al abrir un enlace de configuración
 $('#pasteLoad').onclick = () => {
   const n = applyConfig($('#pasteLink').value);
