@@ -19,45 +19,58 @@
     font-family:system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;
     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation}
   input,textarea{-webkit-user-select:text;user-select:text}
-  body{display:grid;grid-template-rows:17vh minmax(0,1fr);height:100vh;height:100dvh;
+  body{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:17vh minmax(0,1fr);height:100vh;height:100dvh;
     padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-  header{display:flex;align-items:center;gap:1rem;padding:1.2vh 1.5vw;border-bottom:2px solid var(--line);background:#fff}
-  #msg{flex:1;font-size:clamp(22px,min(5.2vh,4.4vw),64px);font-weight:650;line-height:1.1;overflow:hidden;
-    white-space:nowrap;text-overflow:ellipsis;direction:ltr}
+  header{min-height:0;display:flex;align-items:center;gap:1rem;padding:1.2vh 1.5vw;border-bottom:2px solid var(--line);background:#fff}
+  #msg{flex:1;font-size:clamp(22px,min(5.2vh,4.4vw),64px);font-weight:650;line-height:1.2;overflow:hidden;
+    min-width:0;max-height:100%;overflow-wrap:anywhere;direction:ltr}
   #msg.empty{color:var(--muted);font-weight:400;font-size:clamp(16px,3vh,30px)}
   #msg .caret{display:inline-block;width:.08em;height:.9em;background:var(--accent);margin-left:.05em;vertical-align:-.1em;animation:blink 1s steps(1) infinite}
   @keyframes blink{50%{opacity:0}}
   #status{font-size:14px;color:var(--muted);text-align:right;min-width:9em}
   #status.warn{color:var(--danger);font-weight:600}
   #gear{font-size:28px;background:none;border:1px solid var(--line);border-radius:12px;width:52px;height:52px;cursor:pointer}
-  main#grid{display:grid;gap:min(1.4vh,1.1vw);padding:min(1.4vh,1.1vw)}
+  #stage{position:relative;min-width:0;min-height:0;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+  #stage.sy{padding:9vh 0}
+  #stage.sx{padding-left:7vw;padding-right:7vw}
+  #view{overflow:auto;overscroll-behavior:contain;min-width:0;min-height:0;scrollbar-width:thin}
+  .arrow{position:absolute!important;border-radius:14px!important;background:#e8eef7!important}
+  .arrow .ic{font-size:clamp(20px,4.5vmin,44px)!important}
+  .arrow.up,.arrow.down{left:min(1.4vh,1.1vw);right:min(1.4vh,1.1vw);height:8vh}
+  .arrow.up{top:.5vh}
+  .arrow.down{bottom:.5vh}
+  .arrow.left,.arrow.right{top:min(1.4vh,1.1vw);bottom:min(1.4vh,1.1vw);width:6vw}
+  .arrow.left{left:.5vw}
+  .arrow.right{right:.5vw}
+  #stage.sy .arrow.left,#stage.sy .arrow.right{top:9vh;bottom:9vh}
+  main#grid{width:100%;height:100%;display:grid;gap:min(1.4vh,1.1vw);padding:min(1.4vh,1.1vw)}
   .cell{position:relative;overflow:hidden;border:3px solid var(--line);border-radius:22px;background:var(--card);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6vh;cursor:pointer;
     font:inherit;color:inherit;transition:border-color .15s, transform .15s}
-  .cell .ic{font-size:clamp(28px,7vh,90px);line-height:1;position:relative;z-index:1}
-  .cell .tx{font-size:clamp(15px,min(4vh,3vw),48px);font-weight:650;text-align:center;padding:0 .4em;position:relative;z-index:1}
+  .cell .ic{font-size:calc(var(--z,1) * clamp(28px,7vh,90px));line-height:1;position:relative;z-index:1}
+  .cell .tx{font-size:calc(var(--z,1) * clamp(15px,min(4vh,3vw),48px));font-weight:650;text-align:center;padding:0 .4em;position:relative;z-index:1}
   .cell .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--fill);z-index:0}
   .cell.hot{border-color:var(--accent)}
   .cell.picked{animation:pick .45s ease}
   @keyframes pick{0%{background:#cfe0ff;transform:scale(.97)}100%{background:var(--card);transform:scale(1)}}
   .cell.off{visibility:hidden}
-  .cell.long .tx{font-size:clamp(14px,min(2.9vh,2.4vw),34px);line-height:1.15}
+  .cell.long .tx{font-size:calc(var(--z,1) * clamp(14px,min(2.9vh,2.4vw),34px));line-height:1.15}
   .cell.ksel{border-color:var(--accent);box-shadow:0 0 0 5px var(--accent)}
   .cell .num{position:absolute;left:8px;top:6px;z-index:1;display:none;min-width:1.6em;padding:.1em .3em;border-radius:8px;
     background:#e8eef7;color:#33475f;font-size:clamp(13px,2.2vh,22px);font-weight:700;text-align:center}
   body.kbd .cell .num{display:block}
-  .cell.letters .tx{font-size:clamp(18px,min(5vh,3.6vw),56px);letter-spacing:.12em}
-  .cell.big .tx{font-size:clamp(40px,11vh,140px)}
+  .cell.letters .tx{font-size:calc(var(--z,1) * clamp(18px,min(5vh,3.6vw),56px));letter-spacing:.12em}
+  .cell.big .tx{font-size:calc(var(--z,1) * clamp(40px,11vh,140px))}
   .cell.alert{border-color:#f3c4bf}
   .cell.sugg{background:#e3f5e7;border-color:#bfe3c8}
-  .cell.q .tx{font-size:clamp(16px,min(5.5vh,4.2vw),60px)}
+  .cell.q .tx{font-size:calc(var(--z,1) * clamp(16px,min(5.5vh,4.2vw),60px))}
   .cell.q, .cell.qs{border-radius:14px;gap:0}
   .cell.qs{background:#e8eef7}
-  .cell.qs .ic{font-size:clamp(16px,3.6vh,40px)}
-  .cell.qs .tx{font-size:clamp(12px,min(2.6vh,2vw),30px)}
+  .cell.qs .ic{font-size:calc(var(--z,1) * clamp(16px,3.6vh,40px))}
+  .cell.qs .tx{font-size:calc(var(--z,1) * clamp(12px,min(2.6vh,2vw),30px))}
   .cell.on{background:#9cc3ff}
   .cell.q, .cell.q .tx{padding:0}
-  .cell.sugg .tx{font-size:clamp(15px,min(3.6vh,2.8vw),42px)}
+  .cell.sugg .tx{font-size:calc(var(--z,1) * clamp(15px,min(3.6vh,2.8vw),42px))}
   #cursor{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
     border:4px solid var(--accent);background:rgba(31,111,235,.15);pointer-events:none;z-index:50;display:none}
   #cam{position:fixed;right:12px;bottom:12px;width:180px;border-radius:12px;transform:scaleX(-1);
@@ -103,7 +116,7 @@
   <div id="status"></div>
   <button id="gear" title="Ajustes (para el acompañante)">⚙️</button>
 </header>
-<main id="grid"></main>
+<div id="stage"><div id="view"><main id="grid"></main></div></div>
 <div id="toast" role="status"></div>
 <div id="cursor"></div>
 <video id="cam" playsinline muted></video>
@@ -133,6 +146,8 @@
     <div class="row"><label><input id="sDwellOn" type="checkbox"> Elegir mirando un rato</label></div>
     <div class="row"><label><input id="sBlinkOn" type="checkbox"> Elegir con un pestañeo (doble pestañeo = decir el mensaje)</label></div>
     <div class="row"><label for="sBlinkMin">Duración del pestañeo: <b id="vBlinkMin"></b></label><input id="sBlinkMin" type="range" min="150" max="1000" step="50"></div>
+    <div class="row"><label for="sZoom">Tamaño de las casillas: <b id="vZoom"></b></label><input id="sZoom" type="range" min="1" max="2.5" step="0.25"></div>
+    <p style="font-size:14px;margin-top:-4px">Con más de 100 % el tablero no cabe entero: se mueve hacia abajo y al costado con el dedo, las flechas del teclado o mirando las flechas de los bordes.</p>
     <div class="row"><label for="sKb">Teclado</label><select id="sKb">
       <option value="qwerty">QWERTY normal</option>
       <option value="grupos">Por grupos de letras (casillas más grandes)</option></select></div>
@@ -179,7 +194,7 @@ const grid = $('#grid'), msgEl = $('#msg'), statusEl = $('#status'), cursorEl = 
 /* ---------- Ajustes guardados ---------- */
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('mirada.settings') || '{}'); } catch {}
 const S = Object.assign({dwell:1800, follow:0.18, showCursor:true, showCam:true, camId:'', voice:'',
-  dwellOn:true, blinkOn:true, blinkMin:350, dblWin:900, kbType:'qwerty'}, saved);
+  dwellOn:true, blinkOn:true, blinkMin:350, dblWin:900, kbType:'qwerty', zoom:1}, saved);
 // el QWERTY pasó a ser el teclado normal: cambiarlo una vez también donde quedó guardado el de grupos
 if (saved.kbVer !== 2){ S.kbType = 'qwerty'; S.kbVer = 2; }
 const saveS = () => { try { localStorage.setItem('mirada.settings', JSON.stringify(S)); } catch {} };
@@ -203,9 +218,11 @@ const PAGES = {
     {t:'Luz', i:'💡', say:'¿Puedes cambiar la luz, por favor?'},
     {t:'Tengo frío', i:'🥶', say:'Siento frío, ¿me puedes ayudar, por favor?'},
     {t:'Tengo calor', i:'🥵', say:'Siento calor, ¿me puedes ayudar, por favor?'},
+    {t:'Dar un paseo', i:'🌳', say:'Quiero salir a dar un paseo, ¿me llevas, por favor?'},
     {t:'La reunión', i:'👥', say:'Por favor, ponme la reunión'},
     {t:'Lectura de la Biblia', i:'📖', say:'Por favor, ponme la lectura de la Biblia de esta semana'}, BACK]},
-  feel:{cols:3, cells:[
+  feel:{cols:4, cells:[
+    {t:'Expresar lo que siento', i:'💬', say:'Quiero expresar lo que siento, ¿me escuchas, por favor?'},
     {t:'Me duele', i:'🤕', say:'Me duele algo, ¿me puedes ayudar, por favor?'}, {t:'Estoy bien', i:'🙂', say:'Estoy bien, gracias'},
     {t:'Me siento mal', i:'😣', say:'Me siento mal, ¿me ayudas, por favor?'},
     {t:'Tengo sueño', i:'😴', say:'Tengo sueño, ¿me ayudas a descansar, por favor?'},
@@ -379,7 +396,7 @@ function renderMsg(){
   msgEl.className='';
   msgEl.textContent = message;
   if (typing){ const c=document.createElement('span'); c.className='caret'; msgEl.appendChild(c); }
-  msgEl.scrollLeft = msgEl.scrollWidth;
+  msgEl.scrollTop = msgEl.scrollHeight;   // texto muy largo: que se vea lo último
 }
 
 /* ---------- Voz ---------- */
@@ -476,11 +493,47 @@ function alarm(){
 
 /* ---------- Dibujar casillas ---------- */
 let cellEls = [];
+/* Mover el tablero: #view se desplaza con el dedo, la rueda o el teclado. Con la mirada, mirando
+   las flechas de los bordes, que sólo salen si el tablero no cabe entero. */
+const stage = $('#stage'), view = $('#view');
+const arrows = [['up','⬆️',0,-1],['down','⬇️',0,1],['left','⬅️',-1,0],['right','➡️',1,0]].map(([cls, icon, x, y]) => {
+  const b = document.createElement('button'); b.className = 'cell arrow off ' + cls; b.type = 'button';
+  b.setAttribute('aria-label', {up:'Subir', down:'Bajar', left:'Mover a la izquierda', right:'Mover a la derecha'}[cls]);
+  const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = icon;
+  const fill = document.createElement('div'); fill.className = 'fill'; b.append(ic, fill);
+  b._fill = fill; b._c = {act:'scroll', x, y, off:true};
+  b.addEventListener('mousedown', e => e.preventDefault());
+  b.addEventListener('click', () => { if (!b._c.off) choose(b._c, b); });
+  stage.appendChild(b); return b;
+});
+function updateArrows(){
+  const maxX = view.scrollWidth - view.clientWidth, maxY = view.scrollHeight - view.clientHeight;
+  arrows.forEach(b => {
+    const c = b._c, on = c.x ? stage.classList.contains('sx') && (c.x < 0 ? view.scrollLeft > 2 : view.scrollLeft < maxX - 2)
+                             : stage.classList.contains('sy') && (c.y < 0 ? view.scrollTop > 2 : view.scrollTop < maxY - 2);
+    c.off = !on; b.classList.toggle('off', !on);
+  });
+}
+function layoutStage(){
+  stage.classList.remove('sx', 'sy');          // medir primero sin flechas
+  const x = view.scrollWidth > view.clientWidth + 2, y = view.scrollHeight > view.clientHeight + 2;
+  stage.classList.toggle('sx', x); stage.classList.toggle('sy', y);
+  updateArrows();
+}
+view.addEventListener('scroll', updateArrows, {passive:true});
+addEventListener('resize', () => layoutStage());
+let drawnPage = '';
 function render(){
   const p = getPage(page);
   const rows = Math.ceil(p.cells.reduce((n, c) => n + (c.span || 1), 0) / p.cols);
   grid.style.gridTemplateColumns = `repeat(${p.cols},minmax(0,1fr))`;
   grid.style.gridTemplateRows = `repeat(${rows},minmax(0,1fr))`;
+  const z = page === 'paused' ? 1 : S.zoom;
+  grid.style.setProperty('--z', z);
+  grid.style.width = grid.style.height = z * 100 + '%';
+  // en pantallas pequeñas, mejor mover el tablero que tener casillas diminutas
+  grid.style.minWidth = page === 'paused' ? '' : p.cols * (p.cols >= 12 ? 46 : 88) + 'px';
+  grid.style.minHeight = page === 'paused' ? '' : rows * (p.cols >= 12 ? 52 : 84) + 'px';
   grid.innerHTML = '';
   cellEls = p.cells.map(c => {
     const b = document.createElement('button');
@@ -497,6 +550,8 @@ function render(){
     return b;
   });
   target = null; acc = 0;
+  layoutStage();
+  if (page !== drawnPage){ drawnPage = page; view.scrollTo(0, 0); updateArrows(); }
   if (!isTyping()) keyCells().slice(0, 10).forEach((b, i) => {
     const n = document.createElement('span'); n.className = 'num'; n.textContent = (i + 1) % 10; b.appendChild(n); });
   if (kIdx >= 0) keySelect(page === kPage ? kIdx : 0);
@@ -525,7 +580,7 @@ function keyMove(key){
 // devuelve true si la tecla se usó
 function keyUse(e){
   const k = e.key, cs = keyCells(), typing = isTyping();
-  if (k.startsWith('Arrow')){ keyMove(k); return true; }
+  if (k.startsWith('Arrow')){ keyMove(k); cs[kIdx]?.scrollIntoView({block:'nearest', inline:'nearest'}); return true; }
   if (k === 'Enter' || (k === ' ' && !typing)){
     if (e.repeat) return true;          // tecla mantenida: elegir una sola vez
     if (kIdx >= 0) choose(cs[kIdx]._c, cs[kIdx]);
@@ -567,6 +622,9 @@ function choose(c, el){
     if (c.go === 'kb' && msgIsPhrase){ message=''; msgIsPhrase=false; }
     go(c.go); return;
   }
+  if (c.act === 'scroll'){
+    view.scrollBy({left:c.x * view.clientWidth * .7, top:c.y * view.clientHeight * .7, behavior:'smooth'}); return;
+  }
   switch (c.act){
     case 'space': if (msgIsPhrase){message='';msgIsPhrase=false;} finishWord(); message += ' '; break;
     case 'speak': finishWord(); speak(message); break;
@@ -600,7 +658,7 @@ function dwellStep(dt, now){
   if (hit && hit === target) acc += dt;
   else { acc -= dt * 1.5; if (acc <= 0){ acc = 0; target = hit; } }
   const need = S.dwell * ((target && target._c.mul) || 1);
-  for (const e of cellEls){
+  for (const e of [...cellEls, ...arrows]){
     const on = e === target;
     e.classList.toggle('hot', on && acc > 0);
     e._fill.style.height = on ? Math.min(100, acc/need*100) + '%' : '0%';
@@ -866,16 +924,17 @@ $('#goMouse').onclick = () => { unlockSound(); keepAwake(); mode = 'mouse'; docu
 function openSettings(){
   $('#sDwell').value = S.dwell; $('#sFollow').value = S.follow;
   $('#sCursor').checked = S.showCursor; $('#sCam').checked = S.showCam;
-  $('#sKb').value = S.kbType; listCams();
+  $('#sKb').value = S.kbType; $('#sZoom').value = S.zoom; listCams();
   $('#sOwnVoice').checked = S.ownVoice !== false; voiceStatus();
   $('#sDwellOn').checked = S.dwellOn; $('#sBlinkOn').checked = S.blinkOn; $('#sBlinkMin').value = S.blinkMin;
   showVals(); $('#settings').classList.remove('hidden');
 }
 $('#sKb').onchange = e => { S.kbType = e.target.value; saveS(); if (page === 'kb' || page.startsWith('g:')) go('kb'); };
+$('#sZoom').oninput = e => { S.zoom = +e.target.value; showVals(); saveS(); render(); };
 $('#sDwellOn').onchange =e => { S.dwellOn = e.target.checked; saveS(); };
 $('#sBlinkOn').onchange = e => { S.blinkOn = e.target.checked; saveS(); };
 $('#sBlinkMin').oninput = e => { S.blinkMin = +e.target.value; showVals(); saveS(); };
-function showVals(){ $('#vBlinkMin').textContent = (S.blinkMin/1000).toFixed(2)+' s'; $('#vDwell').textContent = (S.dwell/1000).toFixed(1)+' s'; $('#vFollow').textContent = Math.round(S.follow*100/0.6)+'%'; }
+function showVals(){ $('#vBlinkMin').textContent = (S.blinkMin/1000).toFixed(2)+' s'; $('#vZoom').textContent = Math.round(S.zoom*100)+' %'; $('#vDwell').textContent = (S.dwell/1000).toFixed(1)+' s'; $('#vFollow').textContent = Math.round(S.follow*100/0.6)+'%'; }
 $('#gear').onclick = openSettings;
 $('#closeSet').onclick = () => $('#settings').classList.add('hidden');
 
