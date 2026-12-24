@@ -33,6 +33,11 @@
   .cell.picked{animation:pick .45s ease}
   @keyframes pick{0%{background:#cfe0ff;transform:scale(.97)}100%{background:var(--card);transform:scale(1)}}
   .cell.off{visibility:hidden}
+  .cell.long .tx{font-size:clamp(15px,2.9vh,34px);line-height:1.15}
+  .cell.ksel{border-color:var(--accent);box-shadow:0 0 0 5px var(--accent)}
+  .cell .num{position:absolute;left:8px;top:6px;z-index:1;display:none;min-width:1.6em;padding:.1em .3em;border-radius:8px;
+    background:#e8eef7;color:#33475f;font-size:clamp(13px,2.2vh,22px);font-weight:700;text-align:center}
+  body.kbd .cell .num{display:block}
   .cell.letters .tx{font-size:clamp(20px,5vh,56px);letter-spacing:.12em}
   .cell.big .tx{font-size:clamp(40px,11vh,140px)}
   .cell.alert{border-color:#f3c4bf}
@@ -98,7 +103,7 @@
     <p>Mira una casilla durante un momento y se elige sola. Las frases se dicen en voz alta.</p>
     <p><b>Para usar con los ojos:</b> pon la computadora frente a la persona, a unos 50–70 cm, con buena luz en la cara (que la luz no venga de atrás).</p>
     <button class="btn" id="goEye">Usar la cámara (mirada)</button>
-    <button class="btn alt" id="goMouse">Usar ratón o toque (para probar)</button>
+    <button class="btn alt" id="goMouse">Usar teclado, ratón o toque</button>
     <div id="loading"></div>
   </div>
 </div>
@@ -127,9 +132,10 @@
     <p id="voiceStatus" style="font-size:14px;margin-top:-4px"></p>
     <button class="btn" id="openFamily">👨‍👩‍👧 Familia y frases con sus nombres</button>
     <button class="btn" id="recal">Volver a calibrar la mirada</button>
-    <button class="btn alt" id="switchMode">Cambiar de modo (mirada / ratón)</button>
+    <button class="btn alt" id="switchMode">Cambiar de modo (mirada / teclado y ratón)</button>
     <button class="btn alt" id="closeSet">Cerrar</button>
-    <p style="font-size:14px">Atajos de teclado: <b>C</b> recalibrar · <b>Esc</b> ajustes · <b>F</b> pantalla completa</p>
+    <p style="font-size:14px">Elegir con el teclado: <b>flechas</b> para moverse y <b>Enter</b> o <b>Espacio</b> para elegir · <b>1–9 y 0</b> eligen directamente la casilla con ese número · <b>Retroceso</b> vuelve atrás. En «Escribir», las teclas escriben, y <b>Enter</b> habla.</p>
+    <p style="font-size:14px">Otros atajos: <b>C</b> recalibrar · <b>Esc</b> ajustes · <b>F</b> pantalla completa</p>
   </div>
 </div>
 
@@ -137,7 +143,7 @@
 <div id="familyEd" class="overlay hidden">
   <div class="panel">
     <h1>👨‍👩‍👧 Familia</h1>
-    <p>Escribe los nombres de su familia y amigos. Cada persona tendrá su casilla con frases como «Llama a Rosa, por favor» o «Te quiero, Rosa». Se guarda sólo en este navegador.</p>
+    <p>Escribe los nombres de su familia y amigos. Cada persona tendrá su casilla con frases como «Llama a Rosa, por favor» o «Te quiero, Rosa». Si en «Quién es» pones papá o mamá, la voz lo llama así en vez de por su nombre. Se guarda sólo en este navegador.</p>
     <div id="famList"></div>
     <button class="btn alt" id="addPerson" type="button">+ Añadir persona</button>
     <button class="btn" id="saveFamily" type="button">Guardar</button>
@@ -166,7 +172,7 @@ const PAGES = {
     {t:'Sí', i:'✅', say:'Sí'}, {t:'No', i:'❌', say:'No'}, {t:'Hola', i:'👋', say:'Hola'}, {t:'Gracias', i:'🙏', say:'Gracias'},
     {t:'Familia y amigos', i:'👨‍👩‍👧', go:'fam'}, {t:'Necesito…', i:'🧺', go:'needs'}, {t:'Siento…', i:'💬', go:'feel'}, {t:'Escribir', i:'⌨️', go:'kb'},
     {t:'¡Ayuda!', i:'🔔', act:'help', cls:'alert'}, {t:'Repetir', i:'🔊', act:'speak'}, {t:'Por favor', i:'🤲', say:'Por favor'}, {t:'Descansar', i:'⏸️', act:'pause'}]},
-  needs:{cols:3, cells:[
+  needs:{cols:4, cells:[
     {t:'Agua', i:'💧', say:'¿Me puedes dar agua, por favor?'},
     {t:'Comida', i:'🍽️', say:'Tengo hambre, ¿me puedes dar algo de comer, por favor?'},
     {t:'Baño', i:'🚽', say:'Necesito ir al baño, ¿me ayudas, por favor?'},
@@ -174,7 +180,9 @@ const PAGES = {
     {t:'Medicina', i:'💊', say:'¿Me puedes dar mi medicina, por favor?'},
     {t:'Luz', i:'💡', say:'¿Puedes cambiar la luz, por favor?'},
     {t:'Tengo frío', i:'🥶', say:'Siento frío, ¿me puedes ayudar, por favor?'},
-    {t:'Tengo calor', i:'🥵', say:'Siento calor, ¿me puedes ayudar, por favor?'}, BACK]},
+    {t:'Tengo calor', i:'🥵', say:'Siento calor, ¿me puedes ayudar, por favor?'},
+    {t:'La reunión', i:'👥', say:'Por favor, ponme la reunión'},
+    {t:'Lectura de la Biblia', i:'📖', say:'Por favor, ponme la lectura de la Biblia de esta semana'}, BACK]},
   feel:{cols:3, cells:[
     {t:'Me duele', i:'🤕', say:'Me duele algo, ¿me puedes ayudar, por favor?'}, {t:'Estoy bien', i:'🙂', say:'Estoy bien, gracias'},
     {t:'Me siento mal', i:'😣', say:'Me siento mal, ¿me ayudas, por favor?'},
@@ -224,6 +232,18 @@ const PERSON_PHRASES = [
   ['📞', 'Llama a {n}, por favor'], ['👀', 'Quiero ver a {n}'], ['❓', '¿Dónde está {n}?'],
   ['❤️', 'Te quiero, {n}'], ['🙏', 'Gracias, {n}'], ['👋', 'Hola, {n}'],
   ['🚶', '{n}, ven por favor'], ['💭', 'Extraño a {n}'], ['😊', 'Me alegra verte, {n}']];
+// a papá y mamá los llama así, no por su nombre (generar_voz.py usa la misma regla)
+const callName = p => /^(pap[áa]|mam[áa])$/i.test((p.rel || '').trim()) ? p.rel.trim().toLowerCase() : p.name;
+const capital = s => s.replace(/\p{L}/u, c => c.toUpperCase());
+// texto libre: si escribe el nombre de su papá, la voz también dice «papá»
+function spoken(t){
+  for (const p of family){
+    const c = callName(p); if (c === p.name) continue;
+    t = t.replace(/\p{L}+/gu, w => norm(w) === norm(p.name) ? c : w)
+         .replace(new RegExp(`${c}\\s+${c}(?!\\p{L})`, 'giu'), c);
+  }
+  return t;
+}
 const personCell = i => { const p = family[i];
   return {t: p.rel ? `${p.name} (${p.rel})` : p.name, i: p.icon || '🧑', go:'p:'+i}; };
 const colsFor = n => n <= 9 ? 3 : 4;    // columnas según cuántas casillas haya
@@ -243,8 +263,9 @@ function groupPage(g){
 function personPage(i){
   const p = family[i] || {name:'', phrases:''};
   const own = (p.phrases || '').split('\n').map(s => s.trim()).filter(Boolean).map(s => ({t:s, i:'⭐', say:s}));
-  const tpl = PERSON_PHRASES.map(([ic, s]) => { const t = s.replace('{n}', p.name); return {t, i:ic, say:t}; });
-  const max = own.length > 8 ? 11 : 8;
+  const tpl = PERSON_PHRASES.map(([ic, s]) => { const t = capital(s.replace('{n}', callName(p))); return {t, i:ic, say:t}; })
+    .filter(c => !own.some(o => voiceKey(o.say) === voiceKey(c.say)));
+  const max = own.length ? 11 : 8;
   const cells = [...own, ...tpl].slice(0, max);
   const back = groupOf(p) === MAIN_GROUP ? 'fam' : 'grp:' + groupOf(p);
   return {cols: max === 8 ? 3 : 4, cells:[...cells, {t:'Volver', i:'⬅️', go:back}]};
@@ -383,6 +404,7 @@ loadVoice().then(([m, n]) => { ownVoice = m; ownVoiceName = n; voiceStatus(); })
 
 function speak(t){
   if (!t) return;
+  t = spoken(t);
   speechSynthesis.cancel();
   if (currentAudio){ currentAudio.pause(); currentAudio = null; }
   const clip = S.ownVoice !== false && ownVoice.get(voiceKey(t));
@@ -425,19 +447,68 @@ function render(){
   grid.innerHTML = '';
   cellEls = p.cells.map(c => {
     const b = document.createElement('button');
-    b.className = 'cell' + (c.off ? ' off' : '') + (c.cls ? ' '+c.cls : '');
+    b.className = 'cell' + (c.off ? ' off' : '') + (c.cls ? ' '+c.cls : '') + ((c.t || '').length > 26 ? ' long' : '');
     // como texto (no HTML): los nombres y frases los escribe la familia
     if (c.i){ const ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = c.i; b.appendChild(ic); }
     const tx = document.createElement('span'); tx.className = 'tx'; tx.textContent = c.t || ''; b.appendChild(tx);
     const fill = document.createElement('div'); fill.className = 'fill'; b.appendChild(fill);
     if (c.span) b.style.gridColumn = `span ${c.span}`;
     b._c = c; b._fill = b.querySelector('.fill');
+    b.addEventListener('mousedown', e => e.preventDefault());   // que el clic no se quede con el foco del teclado
     b.addEventListener('click', () => { if (!c.off) choose(c, b); });
     grid.appendChild(b);
     return b;
   });
   target = null; acc = 0;
+  if (!isTyping()) keyCells().slice(0, 10).forEach((b, i) => {
+    const n = document.createElement('span'); n.className = 'num'; n.textContent = (i + 1) % 10; b.appendChild(n); });
+  if (kIdx >= 0) keySelect(page === kPage ? kIdx : 0);
   renderMsg();
+}
+/* ---------- Elegir con el teclado físico ----------
+   Flechas + Enter/Espacio, o el número de la casilla. En «Escribir» las teclas escriben. */
+let kIdx = -1, kPage = '';            // casilla marcada con las flechas (-1 = ninguna)
+const isTyping = () => page === 'kb' || page.startsWith('g:');
+const keyCells = () => cellEls.filter(b => !b._c.off);
+function keySelect(i){
+  const cs = keyCells(); kIdx = i < 0 ? -1 : Math.min(i, cs.length - 1); kPage = page;
+  cs.forEach((b, j) => b.classList.toggle('ksel', j === kIdx));
+}
+function keyMove(key){
+  const cs = keyCells(), n = cs.length; if (!n) return;
+  if (kIdx < 0) return keySelect(0);
+  if (key === 'ArrowRight') return keySelect((kIdx + 1) % n);
+  if (key === 'ArrowLeft') return keySelect((kIdx + n - 1) % n);
+  const mid = b => b.offsetLeft + b.offsetWidth / 2, down = key === 'ArrowDown', y = cs[kIdx].offsetTop;
+  const tops = [...new Set(cs.map(b => b.offsetTop))].sort((a, b) => a - b);
+  const row = tops[(tops.indexOf(y) + (down ? 1 : tops.length - 1)) % tops.length];
+  const x = mid(cs[kIdx]), inRow = cs.filter(b => b.offsetTop === row);
+  keySelect(cs.indexOf(inRow.reduce((a, b) => Math.abs(mid(b) - x) < Math.abs(mid(a) - x) ? b : a)));
+}
+// devuelve true si la tecla se usó
+function keyUse(e){
+  const k = e.key, cs = keyCells(), typing = isTyping();
+  if (k.startsWith('Arrow')){ keyMove(k); return true; }
+  if (k === 'Enter' || (k === ' ' && !typing)){
+    if (e.repeat) return true;          // tecla mantenida: elegir una sola vez
+    if (kIdx >= 0) choose(cs[kIdx]._c, cs[kIdx]);
+    else if (typing) choose({act:'speak'});
+    else keySelect(0);
+    return true;
+  }
+  if (typing){
+    const c = k === ' ' ? {act:'space'} : k === 'Backspace' ? {act:'del'}
+      : /^[\p{L}\p{N}.,;:?!¿¡]$/u.test(k) ? {key:k.toUpperCase()} : null;
+    if (!c) return false;
+    keySelect(-1); choose(c); if (page !== 'kb') go('kb'); return true;
+  }
+  if (/^[0-9]$/.test(k)){
+    const b = cs[(+k + 9) % 10]; if (b && !e.repeat) choose(b._c, b); return true;
+  }
+  if (k === 'Backspace'){
+    const b = cs.find(b => b._c.t === 'Volver'); if (b && !e.repeat) choose(b._c, b); return true;
+  }
+  return false;
 }
 function go(p){ page = p; render(); }
 
@@ -654,7 +725,7 @@ function frame(now){
   if (mode === 'eye' && page !== 'paused'){
     statusEl.className = faceOK ? '' : 'warn';
     statusEl.textContent = !faceOK ? '⚠️ No veo la cara' : (model ? '👁️ Mirada' : 'Sin calibrar');
-  } else if (mode === 'mouse' && page !== 'paused'){ statusEl.className=''; statusEl.textContent='🖱️ Ratón / toque'; }
+  } else if (mode === 'mouse' && page !== 'paused'){ statusEl.className=''; statusEl.textContent='⌨️ Teclado / ratón'; }
   cursorEl.style.display = (S.showCursor && mode === 'eye' && model && !anyOverlay()) ? 'block' : 'none';
   cursorEl.style.transform = `translate(${gx}px,${gy}px)`;
   if (mode) dwellStep(dt, now);
@@ -677,7 +748,7 @@ async function enterEye(){
   }
 }
 $('#goEye').onclick = () => { audioCtx ||= new AudioContext(); enterEye(); };
-$('#goMouse').onclick = () => { audioCtx ||= new AudioContext(); mode = 'mouse'; $('#start').classList.add('hidden'); };
+$('#goMouse').onclick = () => { audioCtx ||= new AudioContext(); mode = 'mouse'; document.body.classList.add('kbd'); $('#start').classList.add('hidden'); };
 
 function openSettings(){
   $('#sDwell').value = S.dwell; $('#sFollow').value = S.follow;
@@ -790,6 +861,10 @@ $('#switchMode').onclick = () => {
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea, select')) return;   // escribiendo en un campo
   if (!$('#familyEd').classList.contains('hidden')) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (mode && !anyOverlay() && keyUse(e)){
+    e.preventDefault(); document.activeElement?.blur?.(); document.body.classList.add('kbd'); return;
+  }
   if (e.key === 'Escape') $('#settings').classList.contains('hidden') ? openSettings() : $('#settings').classList.add('hidden');
   if ((e.key === 'c' || e.key === 'C') && mode === 'eye' && !calibrating) calibrate();
   if (e.key === 'f' || e.key === 'F') document.documentElement.requestFullscreen?.().catch(()=>{});
