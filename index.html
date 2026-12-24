@@ -2,7 +2,12 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- iPad: al añadirla a la pantalla de inicio se abre a pantalla completa -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hablar">
+<meta name="format-detection" content="telephone=no">
 <title>Hablar con la mirada</title>
 <style>
   :root{
@@ -11,10 +16,13 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
-    font-family:system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;user-select:none}
-  body{display:grid;grid-template-rows:17vh 1fr;height:100vh}
+    font-family:system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;touch-action:manipulation}
+  input,textarea{-webkit-user-select:text;user-select:text}
+  body{display:grid;grid-template-rows:17vh minmax(0,1fr);height:100vh;height:100dvh;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
   header{display:flex;align-items:center;gap:1rem;padding:1.2vh 1.5vw;border-bottom:2px solid var(--line);background:#fff}
-  #msg{flex:1;font-size:clamp(24px,5.2vh,64px);font-weight:650;line-height:1.1;overflow:hidden;
+  #msg{flex:1;font-size:clamp(22px,min(5.2vh,4.4vw),64px);font-weight:650;line-height:1.1;overflow:hidden;
     white-space:nowrap;text-overflow:ellipsis;direction:ltr}
   #msg.empty{color:var(--muted);font-weight:400;font-size:clamp(16px,3vh,30px)}
   #msg .caret{display:inline-block;width:.08em;height:.9em;background:var(--accent);margin-left:.05em;vertical-align:-.1em;animation:blink 1s steps(1) infinite}
@@ -22,38 +30,39 @@
   #status{font-size:14px;color:var(--muted);text-align:right;min-width:9em}
   #status.warn{color:var(--danger);font-weight:600}
   #gear{font-size:28px;background:none;border:1px solid var(--line);border-radius:12px;width:52px;height:52px;cursor:pointer}
-  main#grid{display:grid;gap:1.4vh;padding:1.4vh}
+  main#grid{display:grid;gap:min(1.4vh,1.1vw);padding:min(1.4vh,1.1vw)}
   .cell{position:relative;overflow:hidden;border:3px solid var(--line);border-radius:22px;background:var(--card);
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6vh;cursor:pointer;
     font:inherit;color:inherit;transition:border-color .15s, transform .15s}
   .cell .ic{font-size:clamp(28px,7vh,90px);line-height:1;position:relative;z-index:1}
-  .cell .tx{font-size:clamp(18px,4vh,48px);font-weight:650;text-align:center;padding:0 .4em;position:relative;z-index:1}
+  .cell .tx{font-size:clamp(15px,min(4vh,3vw),48px);font-weight:650;text-align:center;padding:0 .4em;position:relative;z-index:1}
   .cell .fill{position:absolute;left:0;right:0;bottom:0;height:0;background:var(--fill);z-index:0}
   .cell.hot{border-color:var(--accent)}
   .cell.picked{animation:pick .45s ease}
   @keyframes pick{0%{background:#cfe0ff;transform:scale(.97)}100%{background:var(--card);transform:scale(1)}}
   .cell.off{visibility:hidden}
-  .cell.long .tx{font-size:clamp(15px,2.9vh,34px);line-height:1.15}
+  .cell.long .tx{font-size:clamp(14px,min(2.9vh,2.4vw),34px);line-height:1.15}
   .cell.ksel{border-color:var(--accent);box-shadow:0 0 0 5px var(--accent)}
   .cell .num{position:absolute;left:8px;top:6px;z-index:1;display:none;min-width:1.6em;padding:.1em .3em;border-radius:8px;
     background:#e8eef7;color:#33475f;font-size:clamp(13px,2.2vh,22px);font-weight:700;text-align:center}
   body.kbd .cell .num{display:block}
-  .cell.letters .tx{font-size:clamp(20px,5vh,56px);letter-spacing:.12em}
+  .cell.letters .tx{font-size:clamp(18px,min(5vh,3.6vw),56px);letter-spacing:.12em}
   .cell.big .tx{font-size:clamp(40px,11vh,140px)}
   .cell.alert{border-color:#f3c4bf}
   .cell.sugg{background:#e3f5e7;border-color:#bfe3c8}
-  .cell.q .tx{font-size:clamp(18px,5.5vh,60px)}
+  .cell.q .tx{font-size:clamp(16px,min(5.5vh,4.2vw),60px)}
   .cell.q, .cell.qs{border-radius:14px;gap:0}
   .cell.qs{background:#e8eef7}
   .cell.qs .ic{font-size:clamp(16px,3.6vh,40px)}
-  .cell.qs .tx{font-size:clamp(13px,2.6vh,30px)}
+  .cell.qs .tx{font-size:clamp(12px,min(2.6vh,2vw),30px)}
   .cell.on{background:#9cc3ff}
-  .cell.q{padding:0}
-  .cell.sugg .tx{font-size:clamp(16px,3.6vh,42px)}
+  .cell.q, .cell.q .tx{padding:0}
+  .cell.sugg .tx{font-size:clamp(15px,min(3.6vh,2.8vw),42px)}
   #cursor{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;
     border:4px solid var(--accent);background:rgba(31,111,235,.15);pointer-events:none;z-index:50;display:none}
   #cam{position:fixed;right:12px;bottom:12px;width:180px;border-radius:12px;transform:scaleX(-1);
-    opacity:.85;z-index:40;display:none;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+    opacity:0;z-index:40;pointer-events:none;border:2px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+  #cam.on{opacity:.85}
   .overlay{position:fixed;inset:0;background:var(--bg);z-index:60;display:flex;align-items:center;justify-content:center}
   .overlay.hidden{display:none}
   .panel{background:#fff;border-radius:24px;padding:36px 40px;max-width:640px;width:92vw;box-shadow:0 10px 40px rgba(0,0,0,.08)}
@@ -82,6 +91,8 @@
   .ptop{display:flex;gap:8px;align-items:center}
   .person select{font-size:24px;padding:4px}
   .person input{flex:1;font:inherit;font-size:18px;padding:10px;border:1px solid var(--line);border-radius:10px}
+  #pasteRow input{flex:1;min-width:0;font:inherit;font-size:16px;padding:14px;border:1px solid var(--line);border-radius:10px}
+  #pasteRow .btn{width:auto;margin:0;padding:12px 18px}
   .person textarea{font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:10px;resize:vertical}
   .person .del{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #f3c4bf;background:#fff;color:var(--danger);cursor:pointer}
 </style>
@@ -131,8 +142,8 @@
     <p id="camNote" style="font-size:14px;margin-top:-4px"></p>
     <div class="row"><label><input id="sCam" type="checkbox"> Mostrar la cámara</label></div>
     <div class="row"><label><input id="sOwnVoice" type="checkbox"> Usar la voz propia grabada (si está cargada)</label></div>
-    <button class="btn alt" id="loadVoiceBtn" type="button">🎙️ Cargar voz propia (carpeta de voz)</button>
-    <input id="voiceFolder" type="file" webkitdirectory multiple hidden>
+    <button class="btn alt" id="loadVoiceBtn" type="button">🎙️ Cargar voz propia (archivo .zip)</button>
+    <input id="voiceZip" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
     <p id="voiceStatus" style="font-size:14px;margin-top:-4px"></p>
     <button class="btn" id="openFamily">👨‍👩‍👧 Familia y frases con sus nombres</button>
     <button class="btn" id="recal">Volver a calibrar la mirada</button>
@@ -154,6 +165,9 @@
     <button class="btn alt" id="cancelFamily" type="button">Cancelar</button>
     <button class="btn alt" id="copyConfig" type="button">🔗 Copiar enlace para otro navegador</button>
     <p id="copyNote" style="font-size:14px;word-break:break-all">El enlace lleva estos nombres: ábrelo una vez en el otro navegador y quedan guardados allí. Compártelo sólo en privado.</p>
+    <div class="ptop" id="pasteRow"><input id="pasteLink" placeholder="¿Tienes un enlace privado? Pégalo aquí" autocomplete="off">
+      <button class="btn alt" id="pasteLoad" type="button">Cargar</button></div>
+    <p id="pasteNote" style="font-size:14px">Al cargarlo se reemplaza esta lista por la del enlace.</p>
     <datalist id="groupList"><option value="Familia"><option value="Cuñados"><option value="Amigos"></datalist>
   </div>
 </div>
@@ -223,17 +237,21 @@ const groupOf = p => (p.group || MAIN_GROUP).trim() || MAIN_GROUP;
 const toB64 = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const fromB64 = s => decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))));
 const configLink = () => location.href.split('#')[0] + '#config=' + toB64(JSON.stringify({familia: family}));
+// guarda la familia que trae un enlace de configuración; devuelve cuántas personas (0 = no vale)
+function applyConfig(link){
+  const code = (link.match(/#config=([\w-]+)/) || [])[1]; if (!code) return 0;
+  try {
+    const data = JSON.parse(fromB64(code));
+    const list = (Array.isArray(data.familia) ? data.familia : []).filter(p => p && typeof p.name === 'string' && p.name.trim())
+      .map(p => ({name:String(p.name), rel:String(p.rel || ''), icon:String(p.icon || '🧑'),
+                  group:String(p.group || MAIN_GROUP), phrases:String(p.phrases || '')}));
+    if (list.length){ family = list; saveFamily(); }
+    return list.length;
+  } catch (e) { console.warn('Enlace de configuración no válido', e); return 0; }
+}
 let configLoaded = 0;
 if (location.hash.startsWith('#config=')){
-  try {
-    const data = JSON.parse(fromB64(location.hash.slice(8)));
-    if (Array.isArray(data.familia)){
-      family = data.familia.filter(p => p && typeof p.name === 'string' && p.name.trim())
-        .map(p => ({name:String(p.name), rel:String(p.rel || ''), icon:String(p.icon || '🧑'),
-                    group:String(p.group || MAIN_GROUP), phrases:String(p.phrases || '')}));
-      saveFamily(); configLoaded = family.length;
-    }
-  } catch (e) { console.warn('Enlace de configuración no válido', e); }
+  configLoaded = applyConfig(location.hash);
   history.replaceState(null, '', location.pathname + location.search);   // quitar los datos de la barra
 }
 const PERSON_PHRASES = [
@@ -378,7 +396,7 @@ speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
    Se cargan desde una carpeta (frases.json + .mp3) y se guardan sólo en este navegador
    (IndexedDB). Si una frase no tiene grabación, se usa la voz del sistema. */
 const voiceKey = t => t.trim().toLowerCase().replace(/\s+/g, ' ');
-let ownVoice = new Map(), ownVoiceName = '', currentAudio = null;
+let ownVoice = new Map(), ownVoiceName = '';
 function voiceDB(){
   return new Promise((res, rej) => {
     const r = indexedDB.open('mirada-voz', 1);
@@ -410,17 +428,27 @@ function voiceStatus(){
 }
 loadVoice().then(([m, n]) => { ownVoice = m; ownVoiceName = n; voiceStatus(); }).catch(() => {});
 
+/* El iPad sólo deja sonar lo que empieza con un toque. Por eso se usa un único reproductor, que se
+   "desbloquea" al tocar el botón de inicio; después ya puede sonar al elegir con la mirada. */
+const player = new Audio(); let playerURL = '';
+const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAACAgICAgICAgA==';
+function unlockSound(){
+  audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume?.();
+  player.src = SILENCE; player.play().catch(() => {});
+  const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+}
 function speak(t){
   if (!t) return;
   t = spoken(t);
   speechSynthesis.cancel();
-  if (currentAudio){ currentAudio.pause(); currentAudio = null; }
+  player.pause();
   const clip = S.ownVoice !== false && ownVoice.get(voiceKey(t));
   if (clip){
-    const url = URL.createObjectURL(clip), a = new Audio(url);
-    currentAudio = a;
-    a.onended = () => URL.revokeObjectURL(url);
-    a.play().catch(() => { URL.revokeObjectURL(url); speakSystem(t); });
+    if (playerURL) URL.revokeObjectURL(playerURL);
+    player.src = playerURL = URL.createObjectURL(clip);
+    // AbortError = se pidió otra frase antes de empezar ésta: no repetirla con la otra voz
+    player.play().catch(e => { if (e.name !== 'AbortError') speakSystem(t); });
     return;
   }
   speakSystem(t);
@@ -435,6 +463,7 @@ function speakSystem(t){
 let audioCtx = null;
 function alarm(){
   audioCtx ||= new (window.AudioContext || window.webkitAudioContext)();
+  audioCtx.resume?.();
   const ac = audioCtx, t0 = ac.currentTime;
   [0, .45, .9].forEach(t => {
     const o = ac.createOscillator(), g = ac.createGain();
@@ -557,7 +586,7 @@ let gx = innerWidth/2, gy = innerHeight/2;
 let target = null, acc = 0, cooldownUntil = 0, lastMouse = 0;
 let faceOK = false, blink = false, curFeat = null, model = null, calibrating = false;
 
-addEventListener('pointermove', e => { if (mode === 'mouse'){ gx = e.clientX; gy = e.clientY; lastMouse = performance.now(); } });
+addEventListener('pointermove', e => { if (mode === 'mouse' && e.pointerType !== 'touch'){ gx = e.clientX; gy = e.clientY; lastMouse = performance.now(); } });
 
 function hitCell(x, y){
   const el = document.elementFromPoint(Math.max(1, Math.min(innerWidth-2, x)), Math.max(1, Math.min(innerHeight-2, y)));
@@ -585,6 +614,15 @@ const anyOverlay = () => ['#start','#calib','#settings','#familyEd'].some(s => !
 
 /* ---------- Seguimiento ocular (MediaPipe Face Landmarker) ---------- */
 let landmarker = null, lastVideoTime = -1;
+let toCPU = null;                     // si la gráfica falla al detectar (pasa en algún iPad), seguir sin ella
+function detect(now){
+  try { return landmarker.detectForVideo(video, now); }
+  catch (e){
+    console.error(e);
+    if (toCPU){ const make = toCPU; toCPU = null; landmarker = null; make().then(l => landmarker = l).catch(console.error); }
+    return {};
+  }
+}
 /* Cámara elegida (S.camId; vacío = la que use el navegador). Chrome sólo da los nombres de las
    cámaras después de permitir su uso, por eso la lista se actualiza al abrir la cámara. */
 async function openCam(id = S.camId){
@@ -644,8 +682,9 @@ async function startEye(){
   const opts = delegate => ({
     baseOptions:{ modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task', delegate },
     runningMode:'VIDEO', numFaces:1, outputFaceBlendshapes:true });
-  try { landmarker = await FaceLandmarker.createFromOptions(files, opts('GPU')); }
-  catch { landmarker = await FaceLandmarker.createFromOptions(files, opts('CPU')); }
+  const onCPU = () => FaceLandmarker.createFromOptions(files, opts('CPU'));
+  try { landmarker = await FaceLandmarker.createFromOptions(files, opts('GPU')); toCPU = onCPU; }
+  catch { landmarker = await onCPU(); }
 }
 
 // Rasgos de la mirada: posición del iris dentro del ojo + giro de cabeza + posición de la cara
@@ -761,8 +800,8 @@ function frame(now){
   const dt = Math.min(100, now - last); last = now;
   if (mode === 'eye' && landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime){
     lastVideoTime = video.currentTime;
-    const r = landmarker.detectForVideo(video, now);
-    faceOK = r.faceLandmarks && r.faceLandmarks.length > 0;
+    const r = detect(now);
+    faceOK = !!r.faceLandmarks?.length;
     if (faceOK){
       const bs = {}; (r.faceBlendshapes?.[0]?.categories || []).forEach(c => bs[c.categoryName] = c.score);
       blink = (bs.eyeBlinkLeft||0) > .55 && (bs.eyeBlinkRight||0) > .55;
@@ -788,23 +827,41 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 
+/* ---------- Pantalla encendida, volver a la página y girar el iPad ---------- */
+let wake = null;
+async function keepAwake(){           // con la mirada nadie toca la pantalla: que no se apague
+  try { if (!wake || wake.released) wake = await navigator.wakeLock?.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !mode) return;
+  keepAwake(); audioCtx?.resume?.();
+  if (mode === 'eye'){                // el iPad corta la cámara al salir de la página
+    if (video.srcObject?.getVideoTracks()[0]?.readyState !== 'live') openCam().catch(console.error);
+    else video.play().catch(() => {});
+  }
+});
+// al girar el iPad la cámara queda en otro lado: hay que calibrar otra vez
+matchMedia('(orientation: portrait)').addEventListener('change', () => {
+  if (navigator.maxTouchPoints > 1 && mode === 'eye' && !calibrating) setTimeout(() => { if (!calibrating) calibrate(); }, 600);
+});
+
 /* ---------- Arranque y ajustes ---------- */
 async function enterEye(){
   $('#goEye').disabled = true;
   try {
     await startEye();
-    mode = 'eye'; video.style.display = S.showCam ? 'block' : 'none';
+    mode = 'eye'; video.classList.toggle('on', S.showCam);
     $('#start').classList.add('hidden');
     document.documentElement.requestFullscreen?.().catch(()=>{});
     await calibrate();
   } catch (e){
     console.error(e);
-    $('#loading').textContent = 'No se pudo iniciar la cámara: ' + (e.message || e) + '. Abre la página en Chrome o Edge y permite la cámara.';
+    $('#loading').textContent = 'No se pudo iniciar la cámara: ' + (e.message || e) + '. Permite la cámara y abre la página en Chrome o Edge (en el iPad, en Safari).';
     $('#goEye').disabled = false;
   }
 }
-$('#goEye').onclick = () => { audioCtx ||= new AudioContext(); enterEye(); };
-$('#goMouse').onclick = () => { audioCtx ||= new AudioContext(); mode = 'mouse'; document.body.classList.add('kbd'); $('#start').classList.add('hidden'); };
+$('#goEye').onclick = () => { unlockSound(); keepAwake(); enterEye(); };
+$('#goMouse').onclick = () => { unlockSound(); keepAwake(); mode = 'mouse'; document.body.classList.add('kbd'); $('#start').classList.add('hidden'); };
 
 function openSettings(){
   $('#sDwell').value = S.dwell; $('#sFollow').value = S.follow;
@@ -871,29 +928,51 @@ $('#copyConfig').onclick = async () => {
   try { await navigator.clipboard.writeText(link); $('#copyNote').textContent = 'Enlace copiado. Envíalo sólo por mensaje privado.'; }
   catch { $('#copyNote').textContent = link; }
 };
-if (configLoaded){   // aviso al abrir un enlace de configuración
-  const n = $('#toast'); n.textContent = `Familia y amigos cargados: ${configLoaded} personas ✓`;
+function familyToast(count){
+  const n = $('#toast'); n.textContent = `Familia y amigos cargados: ${count} personas ✓`;
   n.classList.add('show'); setTimeout(() => n.classList.remove('show'), 5000);
 }
+if (configLoaded) familyToast(configLoaded);   // aviso al abrir un enlace de configuración
+$('#pasteLoad').onclick = () => {
+  const n = applyConfig($('#pasteLink').value);
+  if (!n){ $('#pasteNote').textContent = 'Ese enlace no sirve. Cópialo entero, desde https:// hasta el final.'; return; }
+  $('#pasteLink').value = ''; $('#familyEd').classList.add('hidden'); go('fam'); familyToast(n);
+};
 $('#sDwell').oninput = e => { S.dwell = +e.target.value; showVals(); saveS(); };
 $('#sFollow').oninput = e => { S.follow = +e.target.value; showVals(); saveS(); };
 $('#sVoice').onchange = e => { S.voice = e.target.value; saveS(); speakSystem('Hola, esta es mi voz'); };
 $('#sOwnVoice').onchange = e => { S.ownVoice = e.target.checked; saveS(); };
-$('#loadVoiceBtn').onclick = () => $('#voiceFolder').click();
-$('#voiceFolder').onchange = async e => {
-  const files = [...e.target.files];
-  const man = files.find(f => f.name === 'frases.json');
-  if (!man){ $('#voiceStatus').textContent = 'No encontré frases.json en esa carpeta.'; return; }
+$('#loadVoiceBtn').onclick = () => $('#voiceZip').click();
+// lee un .zip sin librerías: Map(nombre de archivo sin carpeta -> bytes)
+async function readZip(file){
+  const buf = await file.arrayBuffer(), v = new DataView(buf), out = new Map();
+  let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('el archivo no es un .zip');
+  let p = v.getUint32(e + 16, true);
+  for (let n = v.getUint16(e + 10, true); n > 0; n--){
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nameLen = v.getUint16(p + 28, true);
+    const at = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nameLen)).split(/[\\/]/).pop();
+    p += 46 + nameLen + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
+    if (!name) continue;
+    const data = new Uint8Array(buf, at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), size);
+    out.set(name, method === 0 ? data : new Uint8Array(await new Response(
+      new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+  }
+  return out;
+}
+$('#voiceZip').onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
   $('#voiceStatus').textContent = 'Cargando la voz…';
   try {
-    const data = JSON.parse(await man.text());
-    const byName = new Map(files.map(f => [f.name, f]));
-    const entries = [];
-    for (const [text, file] of Object.entries(data.frases || {})){
-      const f = byName.get(file);
-      if (f) entries.push([voiceKey(text), new Blob([await f.arrayBuffer()], {type: f.type || 'audio/mpeg'})]);
-    }
+    const files = await readZip(file);
+    if (!files.has('frases.json')) throw new Error('el .zip no trae frases.json');
+    const data = JSON.parse(new TextDecoder().decode(files.get('frases.json')));
+    const entries = Object.entries(data.frases || {}).filter(([, f]) => files.has(f))
+      .map(([text, f]) => [voiceKey(text), new Blob([files.get(f)], {type: f.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg'})]);
     await saveVoice(data.voz || '', entries);
+    navigator.storage?.persist?.().catch(() => {});       // pedir que el navegador no lo borre
     ownVoice = new Map(entries); ownVoiceName = data.voz || '';
     voiceStatus(); speak('Hola, esta es mi voz');
   } catch (err) {
@@ -902,7 +981,7 @@ $('#voiceFolder').onchange = async e => {
   e.target.value = '';
 };
 $('#sCursor').onchange = e => { S.showCursor = e.target.checked; saveS(); };
-$('#sCam').onchange = e => { S.showCam = e.target.checked; saveS(); if (mode==='eye') video.style.display = S.showCam ? 'block' : 'none'; };
+$('#sCam').onchange = e => { S.showCam = e.target.checked; saveS(); if (mode==='eye') video.classList.toggle('on', S.showCam); };
 $('#recal').onclick = async () => {
   $('#settings').classList.add('hidden');
   if (mode !== 'eye'){ $('#start').classList.remove('hidden'); return enterEye(); }
@@ -910,9 +989,9 @@ $('#recal').onclick = async () => {
 };
 $('#switchMode').onclick = () => {
   $('#settings').classList.add('hidden');
-  if (mode === 'eye'){ mode = 'mouse'; video.style.display='none'; }
+  if (mode === 'eye'){ mode = 'mouse'; video.classList.remove('on'); }
   else if (landmarker){
-    mode = 'eye'; video.style.display = S.showCam ? 'block' : 'none';
+    mode = 'eye'; video.classList.toggle('on', S.showCam);
     const now = video.srcObject?.getVideoTracks()[0]?.getSettings().deviceId;
     if (S.camId && S.camId !== now) pickCam(S.camId);      // se eligió otra cámara mientras tanto
     else if (!model) calibrate();
