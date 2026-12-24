@@ -64,6 +64,7 @@
   .btn.alt{background:#fff;color:var(--accent)}
   .row{display:flex;justify-content:space-between;align-items:center;gap:1em;margin:14px 0;font-size:17px}
   .row input[type=range]{flex:1;max-width:260px}
+  .row[hidden]{display:none}
   .row select{font:inherit;padding:6px;max-width:300px}
   #calib{background:#fff;cursor:none}
   #dot{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:var(--danger);
@@ -102,6 +103,7 @@
     <h1>👁️ Hablar con la mirada</h1>
     <p>Mira una casilla durante un momento y se elige sola. Las frases se dicen en voz alta.</p>
     <p><b>Para usar con los ojos:</b> pon la computadora frente a la persona, a unos 50–70 cm, con buena luz en la cara (que la luz no venga de atrás).</p>
+    <div class="row camRow" hidden><label for="camStart">📷 Cámara</label><select id="camStart" class="camSel"></select></div>
     <button class="btn" id="goEye">Usar la cámara (mirada)</button>
     <button class="btn alt" id="goMouse">Usar teclado, ratón o toque</button>
     <div id="loading"></div>
@@ -125,6 +127,8 @@
       <option value="qwerty">Completo, como el de Windows (más rápido)</option></select></div>
     <div class="row"><label for="sVoice">Voz</label><select id="sVoice"></select></div>
     <div class="row"><label><input id="sCursor" type="checkbox"> Mostrar el punto donde mira</label></div>
+    <div class="row"><label for="camSet">📷 Cámara</label><select id="camSet" class="camSel"></select></div>
+    <p id="camNote" style="font-size:14px;margin-top:-4px"></p>
     <div class="row"><label><input id="sCam" type="checkbox"> Mostrar la cámara</label></div>
     <div class="row"><label><input id="sOwnVoice" type="checkbox"> Usar la voz propia grabada (si está cargada)</label></div>
     <button class="btn alt" id="loadVoiceBtn" type="button">🎙️ Cargar voz propia (carpeta de voz)</button>
@@ -160,7 +164,7 @@ const grid = $('#grid'), msgEl = $('#msg'), statusEl = $('#status'), cursorEl = 
 
 /* ---------- Ajustes guardados ---------- */
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('mirada.settings') || '{}'); } catch {}
-const S = Object.assign({dwell:1800, follow:0.18, showCursor:true, showCam:true, voice:'',
+const S = Object.assign({dwell:1800, follow:0.18, showCursor:true, showCam:true, camId:'', voice:'',
   dwellOn:true, blinkOn:true, blinkMin:350, dblWin:900, kbType:'grupos'}, saved);
 const saveS = () => { try { localStorage.setItem('mirada.settings', JSON.stringify(S)); } catch {} };
 
@@ -577,10 +581,58 @@ const anyOverlay = () => ['#start','#calib','#settings','#familyEd'].some(s => !
 
 /* ---------- Seguimiento ocular (MediaPipe Face Landmarker) ---------- */
 let landmarker = null, lastVideoTime = -1;
+/* Cámara elegida (S.camId; vacío = la que use el navegador). Chrome sólo da los nombres de las
+   cámaras después de permitir su uso, por eso la lista se actualiza al abrir la cámara. */
+async function openCam(id = S.camId){
+  const base = {width:{ideal:640}, height:{ideal:480}};
+  video.srcObject?.getTracks().forEach(t => t.stop());   // muchas cámaras no se abren dos veces
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: id ? {...base, deviceId:{exact:id}} : {...base, facingMode:'user'}});
+  } catch (e){
+    // la cámara guardada ya no está conectada: usar la que haya
+    if (!id || !['OverconstrainedError','NotFoundError'].includes(e.name)) throw e;
+    stream = await navigator.mediaDevices.getUserMedia({video:{...base, facingMode:'user'}});
+  }
+  video.srcObject = stream; await video.play();
+  lastVideoTime = -1; faceOK = false;
+  listCams();
+}
+async function listCams(){
+  let cams = [];
+  try { cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId); } catch {}
+  const track = video.srcObject?.getVideoTracks()[0];
+  document.querySelectorAll('.camSel').forEach(sel => {
+    sel.textContent = '';
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+    add('', 'Automática');
+    cams.forEach((c, i) => add(c.deviceId, c.label || `Cámara ${i + 1}`));
+    sel.value = cams.some(c => c.deviceId === S.camId) ? S.camId : '';
+  });
+  document.querySelector('.camRow').hidden = cams.length < 2;
+  $('#camNote').textContent = track && track.readyState === 'live' ? `En uso: ${track.label}`
+    : cams.length ? '' : 'Los nombres de las cámaras aparecen después de usar la cámara una vez.';
+}
+async function pickCam(id){
+  const before = S.camId; S.camId = id; saveS();
+  if (mode !== 'eye' || calibrating){ listCams(); return; }   // se usará al empezar con la mirada
+  try { await openCam(id); }
+  catch (e){
+    console.error(e); S.camId = before; saveS();
+    try { await openCam(before); } catch (e2){ console.error(e2); }
+    listCams();
+    alert('No se pudo abrir esa cámara. Revisa que esté conectada y que otro programa no la esté usando.');
+    return;
+  }
+  $('#settings').classList.add('hidden');
+  calibrate();                          // otra cámara = otro ángulo: hay que calibrar de nuevo
+}
+document.querySelectorAll('.camSel').forEach(sel => sel.onchange = () => pickCam(sel.value));
+navigator.mediaDevices?.addEventListener?.('devicechange', listCams);
+listCams();
 async function startEye(){
   $('#loading').textContent = 'Pidiendo permiso para la cámara…';
-  const stream = await navigator.mediaDevices.getUserMedia({video:{width:640, height:480, facingMode:'user'}});
-  video.srcObject = stream; await video.play();
+  await openCam();
   $('#loading').textContent = 'Cargando el detector de ojos (la primera vez tarda un poco)…';
   const V = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
   const { FaceLandmarker, FilesetResolver } = await import(V + '/vision_bundle.mjs');
@@ -753,7 +805,7 @@ $('#goMouse').onclick = () => { audioCtx ||= new AudioContext(); mode = 'mouse';
 function openSettings(){
   $('#sDwell').value = S.dwell; $('#sFollow').value = S.follow;
   $('#sCursor').checked = S.showCursor; $('#sCam').checked = S.showCam;
-  $('#sKb').value = S.kbType;
+  $('#sKb').value = S.kbType; listCams();
   $('#sOwnVoice').checked = S.ownVoice !== false; voiceStatus();
   $('#sDwellOn').checked = S.dwellOn; $('#sBlinkOn').checked = S.blinkOn; $('#sBlinkMin').value = S.blinkMin;
   showVals(); $('#settings').classList.remove('hidden');
@@ -855,7 +907,12 @@ $('#recal').onclick = async () => {
 $('#switchMode').onclick = () => {
   $('#settings').classList.add('hidden');
   if (mode === 'eye'){ mode = 'mouse'; video.style.display='none'; }
-  else if (landmarker){ mode = 'eye'; video.style.display = S.showCam ? 'block':'none'; if (!model) calibrate(); }
+  else if (landmarker){
+    mode = 'eye'; video.style.display = S.showCam ? 'block' : 'none';
+    const now = video.srcObject?.getVideoTracks()[0]?.getSettings().deviceId;
+    if (S.camId && S.camId !== now) pickCam(S.camId);      // se eligió otra cámara mientras tanto
+    else if (!model) calibrate();
+  }
   else { $('#start').classList.remove('hidden'); enterEye(); }
 };
 addEventListener('keydown', e => {
